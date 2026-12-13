@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VoltPulse</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#0b0b0b; --panel:#161616; --panel2:#1d1d1d; --border:#2a2a2a; --text:#f4f4f4; --muted:#9a9a9a;
+  --accent:#ffd400; --good:#4cd964; --warn:#ff9f0a; --bad:#ff4d4d;
+}
+:root[data-theme="light"]{
+  --bg:#f3f3f1; --panel:#ffffff; --panel2:#f0f0ee; --border:#e0e0dd; --text:#141414; --muted:#666;
+  --accent:#b8860b; --good:#1f9d4a; --warn:#b4700a; --bad:#d8392a;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif;transition:background .2s,color .2s}
+#map{position:absolute;inset:0}
+.top{position:absolute;z-index:1000;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{background:var(--panel)ee;border:1px solid var(--border);border-radius:14px;padding:8px 12px;backdrop-filter:blur(6px);display:flex;align-items:center;gap:8px}
+.brand b{color:var(--accent);font-size:16px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#777;flex:none}
+.dot.live{background:var(--good);box-shadow:0 0 8px var(--good)}
+.dot.stale{background:var(--warn)}
+.dot.off{background:var(--bad)}
+#ago{color:var(--muted);font-size:13px;white-space:nowrap}
+select,button,input{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:13px;font-family:inherit}
+button{cursor:pointer}
+button.on{background:var(--accent);color:#000;font-weight:700;border-color:var(--accent)}
+button.pri{background:var(--accent);color:#000;font-weight:700;border:0}
+button.danger{color:var(--bad);border-color:var(--bad)}
+.spacer{flex:1}
+.iconbtn{width:38px;height:38px;display:flex;align-items:center;justify-content:center;padding:0;font-size:16px;border-radius:50%}
+.panel{position:absolute;z-index:1000;left:10px;right:10px;bottom:10px;max-width:560px;margin:auto;background:var(--panel)ee;border:1px solid var(--border);border-radius:16px;padding:12px;backdrop-filter:blur(6px);max-height:46vh;overflow:auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin-bottom:10px}
+.stats div{background:var(--panel2);border-radius:10px;padding:8px 2px}
+.stats span{display:block;color:var(--muted);font-size:11px}
+.stats b{font-size:15px;color:var(--accent)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#addr{margin-bottom:8px;color:var(--muted);font-size:13px}
+#addr a{color:var(--accent)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.badge{background:var(--panel2);border:1px solid var(--border);border-radius:20px;padding:5px 10px;font-size:12px}
+#login{position:absolute;z-index:3000;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}
+#login div.box{width:100%;max-width:340px}
+#login h1{color:var(--accent);margin:0 0 6px}
+#err{color:var(--bad);min-height:20px}
+#toast{position:absolute;z-index:2500;top:64px;left:50%;transform:translateX(-50%);background:var(--accent);color:#000;padding:9px 16px;border-radius:10px;font-weight:700;display:none;max-width:90%;box-shadow:0 6px 20px #0006}
+.pulse{width:18px;height:18px;border-radius:50%;border:3px solid #000;box-shadow:0 0 0 0 #ffd400aa;animation:p 2s infinite;display:flex;align-items:center;justify-content:center;font-size:11px}
+@keyframes p{70%{box-shadow:0 0 0 18px #ffd40000}100%{box-shadow:0 0 0 0 #ffd40000}}
+.modal{position:absolute;z-index:4000;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px}
+.modal .box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px;max-width:420px;width:100%;max-height:85vh;overflow:auto}
+.modal h2{margin:0 0 12px;color:var(--accent)}
+.dev-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+.dev-row b{flex:1}
+.dev-row input[type=color]{width:34px;height:34px;padding:0;border:none;background:none}
+.events{font-size:12px;color:var(--muted)}
+.events li{margin-bottom:4px}
+small.hint{color:var(--muted)}
+hr{border:none;border-top:1px solid var(--border);margin:12px 0}
+</style></head><body>
+<div id="map"></div>
+<div class="top">
+  <div class="chip brand"><span class="dot" id="dot"></span><b>⚡ VoltPulse</b></div>
+  <div class="chip" id="deviceChip" style="display:none">
+    <select id="deviceSel"></select>
+  </div>
+  <span id="ago" class="chip">waiting...</span>
+  <div class="spacer"></div>
+  <button class="chip iconbtn" id="themeBtn" title="Toggle theme">🌙</button>
+  <button class="chip iconbtn" id="manageBtn" title="Manage devices" style="display:none">⚙️</button>
+</div>
+<div id="toast"></div>
+
+<div class="panel">
+  <div id="addr">No location yet.</div>
+  <div class="stats">
+    <div><span>Speed</span><b id="spd">-</b></div>
+    <div><span>Battery</span><b id="bat">-</b></div>
+    <div><span>Distance</span><b id="dist">-</b></div>
+    <div><span>Max speed</span><b id="mspd">-</b></div>
+  </div>
+  <div class="badges" id="badges"></div>
+  <div class="row">
+    <button id="follow" class="on">Follow</button>
+    <button id="layer">Satellite</button>
+    <select id="range">
+      <option value="900000">15 min</option>
+      <option value="3600000" selected>1 hour</option>
+      <option value="21600000">6 hours</option>
+      <option value="86400000">24 hours</option>
+      <option value="604800000">7 days</option>
+    </select>
+    <button id="gpx">GPX</button>
+    <button id="geofence" style="display:none">+ Zone</button>
+    <button id="share" class="pri" style="display:none">Share</button>
+    <button id="clear" class="danger" style="display:none">Clear</button>
+    <button id="out">Log out</button>
+  </div>
+  <div id="eventsWrap" style="display:none">
+    <hr>
+    <b style="font-size:12px;color:var(--muted)">RECENT ACTIVITY</b>
+    <ul class="events" id="events"></ul>
+  </div>
+</div>
+
+<div id="login"><div class="box">
+  <h1>⚡ VoltPulse</h1>
+  <div style="color:var(--muted)">Enter your admin password</div>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" style="width:100%;margin:10px 0">
+  <button class="pri" id="loginBtn" style="width:100%">Unlock</button>
+  <div id="err"></div>
+</div></div>
+
+<div class="modal" id="manageModal"><div class="box">
+  <h2>Manage devices</h2>
+  <div id="devList"></div>
+  <hr>
+  <b style="font-size:13px">Add a new device</b>
+  <div class="row" style="margin-top:8px">
+    <input id="newName" placeholder="Device name" style="flex:1">
+    <select id="newIcon">
+      <option>📱</option><option>🚗</option><option>🏍️</option><option>🚲</option><option>🎒</option><option>🐶</option><option>🔑</option><option>💼</option>
+    </select>
+    <input id="newColor" type="color" value="#ffd400">
+  </div>
+  <button class="pri" id="addDeviceBtn" style="width:100%;margin-top:8px">Add device</button>
+  <div id="newKeyBox" style="display:none;margin-top:12px;padding:10px;background:var(--panel2);border-radius:10px">
+    <small class="hint">Tracker key (shown once) — paste into the phone's tracker app:</small>
+    <div style="font-family:monospace;word-break:break-all;margin:6px 0" id="newKeyText"></div>
+    <button id="copyKeyBtn">Copy key</button>
+  </div>
+  <button id="closeManage" style="width:100%;margin-top:14px">Close</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const shareT = new URLSearchParams(location.search).get('t');
+const mk = (path, params = {}) => {
+  const u = new URL(path, location.origin);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) u.searchParams.set(k, v);
+  if (shareT) u.searchParams.set('t', shareT);
+  return u.toString();
+};
+const api = (path, opts = {}, params) => fetch(mk(path, params), { credentials: 'same-origin', ...opts });
+
+// ---- theme ----
+const theme = localStorage.getItem('vp_theme') || 'dark';
+if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+$('themeBtn').textContent = theme === 'light' ? '☀️' : '🌙';
+$('themeBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  const next = cur === 'light' ? 'dark' : 'light';
+  if (next === 'light') document.documentElement.setAttribute('data-theme', 'light'); else document.documentElement.removeAttribute('data-theme');
+  localStorage.setItem('vp_theme', next);
+  $('themeBtn').textContent = next === 'light' ? '☀️' : '🌙';
+};
+
+// ---- map ----
+const map = L.map('map', { zoomControl: false }).setView([9.08, 8.67], 6);
+L.control.zoom({ position: 'topright' }).addTo(map);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri' });
+osm.addTo(map);
+let satOn = false;
+$('layer').onclick = () => { satOn = !satOn; if (satOn) { map.removeLayer(osm); sat.addTo(map); } else { map.removeLayer(sat); osm.addTo(map); } $('layer').classList.toggle('on', satOn); };
+
+let marker, circle, trail, deviceColor = '#ffd400';
+function buildMarker() {
+  const icon = L.divIcon({ className: '', html: `<div class="pulse" style="background:${deviceColor};box-shadow:0 0 0 0 ${deviceColor}aa"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
+  if (marker) map.removeLayer(marker);
+  marker = L.marker([0, 0], { icon, opacity: 0 }).addTo(map);
+  if (circle) map.removeLayer(circle);
+  circle = L.circle([0, 0], { radius: 0, color: deviceColor, weight: 1, fillOpacity: .12 }).addTo(map);
+  if (trail) map.removeLayer(trail);
+  trail = L.polyline([], { color: deviceColor, weight: 4, opacity: .85 }).addTo(map);
+}
+buildMarker();
+let geofenceLayers = [];
+function clearGeofenceLayers() { geofenceLayers.forEach(l => map.removeLayer(l)); geofenceLayers = []; }
+
+let follow = true, lastPt = null, es = null, firstFix = true, role = null, currentDevice = null;
+$('follow').onclick = () => { follow = !follow; $('follow').classList.toggle('on', follow); if (follow && lastPt) map.setView([lastPt.lat, lastPt.lng]); };
+map.on('dragstart', () => { follow = false; $('follow').classList.remove('on'); });
+
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; setTimeout(() => e.style.display = 'none', 3000); }
+const ago = ms => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return s + 's ago'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm ago'; return Math.floor(s / 86400) + 'd ago'; };
+
+function render(p, fromLive) {
+  if (!p) return;
+  lastPt = p;
+  const ll = [p.lat, p.lng];
+  marker.setLatLng(ll).setOpacity(1);
+  circle.setLatLng(ll).setRadius(p.acc || 0);
+  if (fromLive) { const pts = trail.getLatLngs(); const lp = pts[pts.length - 1]; if (!lp || lp.lat !== p.lat || lp.lng !== p.lng) trail.addLatLng(ll); }
+  if (firstFix) { map.setView(ll, 17); firstFix = false; } else if (follow) map.panTo(ll);
+  $('spd').textContent = p.spd != null ? Math.round(p.spd * 3.6) + ' km/h' : '-';
+  $('bat').textContent = p.batt != null ? p.batt + '%' + (p.chg ? '⚡' : '') : '-';
+  $('addr').innerHTML = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">Open in Google Maps</a>`;
+  tick();
+}
+let conn = false;
+function tick() {
+  const dot = $('dot');
+  if (!lastPt) { $('ago').textContent = conn ? 'no data yet' : 'connecting...'; dot.className = 'dot' + (conn ? '' : ' off'); return; }
+  const age = Date.now() - lastPt.ts;
+  $('ago').textContent = ago(age);
+  dot.className = 'dot ' + (!conn ? 'off' : age < 30000 ? 'live' : age < 180000 ? 'stale' : 'off');
+}
+setInterval(tick, 1000);
+
+async function loadHistory() {
+  const r = await api('/api/history', {}, { device: currentDevice, from: Date.now() - +$('range').value, limit: 4000 });
+  if (r.status === 401) return showLogin();
+  const { points } = await r.json();
+  trail.setLatLngs(points.map(p => [p.lat, p.lng]));
+}
+$('range').onchange = () => { loadHistory(); loadStats(); };
+
+let knownBadges = new Set();
+async function loadStats() {
+  const r = await api('/api/stats', {}, { device: currentDevice, range: +$('range').value });
+  if (!r.ok) return;
+  const s = await r.json();
+  $('dist').textContent = s.distanceKm + ' km';
+  $('mspd').textContent = s.maxSpeedKmh + ' km/h';
+  $('badges').innerHTML = s.badges.map(b => `<span class="badge">${b.icon} ${b.label}</span>`).join('');
+  for (const b of s.badges) {
+    if (!knownBadges.has(b.label) && knownBadges.size) toast(`🎉 New badge: ${b.icon} ${b.label}`);
+    knownBadges.add(b.label);
+  }
+}
+async function loadEvents() {
+  if (role !== 'admin') return;
+  const r = await api('/api/events', {}, { device: currentDevice });
+  if (!r.ok) return;
+  const { events } = await r.json();
+  $('eventsWrap').style.display = events.length ? 'block' : 'none';
+  $('events').innerHTML = events.map(e => `<li>${new Date(e.ts).toLocaleString()} — ${e.message}</li>`).join('');
+}
+async function loadGeofences() {
+  const r = await api('/api/geofences', {}, { device: currentDevice });
+  clearGeofenceLayers();
+  if (!r.ok) return;
+  const { geofences } = await r.json();
+  for (const f of geofences) {
+    const c = L.circle([f.lat, f.lng], { radius: f.radius, color: '#4cd964', weight: 2, fillOpacity: .08 }).addTo(map);
+    c.bindTooltip(f.name, { permanent: true, direction: 'top' });
+    if (role === 'admin') c.on('click', async () => { if (confirm(`Remove zone "${f.name}"?`)) { await api('/api/geofences', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: f.id }) }, { device: currentDevice }); loadGeofences(); } });
+    geofenceLayers.push(c);
+  }
+}
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource(mk('/api/stream', { device: currentDevice }));
+  es.onopen = () => { conn = true; tick(); };
+  es.onerror = () => { conn = false; tick(); };
+  es.addEventListener('hello', e => { const d = JSON.parse(e.data); if (d.last) render(d.last, false); });
+  es.addEventListener('point', e => { const d = JSON.parse(e.data); if (d.deviceId === currentDevice) render(d, true); });
+  es.addEventListener('alert', e => { const d = JSON.parse(e.data); if (d.deviceId === currentDevice) { toast('📍 ' + d.message); loadEvents(); } });
+}
+
+let geofenceMode = false;
+$('geofence').onclick = () => {
+  geofenceMode = !geofenceMode;
+  $('geofence').classList.toggle('on', geofenceMode);
+  map.getContainer().style.cursor = geofenceMode ? 'crosshair' : '';
+};
+map.on('click', async e => {
+  if (!geofenceMode) return;
+  geofenceMode = false; $('geofence').classList.remove('on'); map.getContainer().style.cursor = '';
+  const name = prompt('Zone name:', 'Home'); if (!name) return;
+  const radius = +prompt('Radius in meters:', '150'); if (!radius) return;
+  await api('/api/geofences', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, lat: e.latlng.lat, lng: e.latlng.lng, radius }) }, { device: currentDevice });
+  loadGeofences();
+});
+
+async function selectDevice(id, list) {
+  currentDevice = id;
+  const d = list.find(x => x.id === id);
+  deviceColor = d ? d.color : '#ffd400';
+  buildMarker(); lastPt = null; firstFix = true; knownBadges = new Set();
+  await loadHistory(); await loadStats(); await loadEvents(); await loadGeofences();
+  const r = await api('/api/last', {}, { device: currentDevice });
+  if (r.ok) { const { last } = await r.json(); if (last) render(last, false); }
+  connect();
+}
+
+async function populateDeviceSelect() {
+  const r = await api('/api/devices');
+  if (r.status === 401) return showLogin();
+  const { devices, role: rl } = await r.json();
+  role = rl;
+  const admin = role === 'admin';
+  ['share', 'clear', 'geofence', 'manageBtn'].forEach(id => $(id).style.display = admin ? '' : 'none');
+  $('deviceChip').style.display = devices.length > 1 ? 'flex' : 'none';
+  $('deviceSel').innerHTML = devices.map(d => `<option value="${d.id}">${d.icon} ${d.name}</option>`).join('');
+  $('deviceSel').onchange = () => selectDevice($('deviceSel').value, devices);
+  if (!devices.length) { $('addr').textContent = admin ? 'No devices yet — click ⚙️ to add one.' : 'No device assigned to this link.'; return; }
+  await selectDevice(devices[0].id, devices);
+  if (admin) renderManage(devices);
+}
+
+function showLogin() { $('login').style.display = 'flex'; if (es) es.close(); }
+$('loginBtn').onclick = async () => {
+  $('err').textContent = '';
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
+  if (r.ok) { $('pw').value = ''; $('login').style.display = 'none'; populateDeviceSelect(); }
+  else $('err').textContent = (await r.json()).error || 'Login failed';
+};
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('out').onclick = async () => { await fetch('/api/logout'); location.reload(); };
+
+$('gpx').onclick = () => window.open(mk('/api/gpx', { device: currentDevice, from: Date.now() - +$('range').value }), '_blank');
+$('clear').onclick = async () => {
+  if (!confirm('Delete ALL saved location history for this device?')) return;
+  await api('/api/history', { method: 'DELETE' }, { device: currentDevice });
+  trail.setLatLngs([]); toast('History cleared');
+};
+$('share').onclick = async () => {
+  const h = prompt('Create a view-only link for this device. Valid for how many hours?', '24');
+  if (!h) return;
+  const r = await api('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hours: +h }) }, { device: currentDevice });
+  if (!r.ok) return toast('Could not create link');
+  const { url } = await r.json();
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy this link:', url); }
+  if (navigator.share) navigator.share({ title: 'VoltPulse', url }).catch(() => {});
+};
+
+// ---- device management modal ----
+let allDevices = [];
+function renderManage(devices) {
+  allDevices = devices;
+  $('devList').innerHTML = devices.map(d => `
+    <div class="dev-row" data-id="${d.id}">
+      <input type="color" value="${d.color}" class="devColor">
+      <select class="devIcon">${['📱','🚗','🏍️','🚲','🎒','🐶','🔑','💼'].map(i => `<option ${i===d.icon?'selected':''}>${i}</option>`).join('')}</select>
+      <input class="devName" value="${d.name}" style="flex:1">
+      <button class="saveDev">💾</button>
+      <button class="rotateDev" title="New key">🔑</button>
+      <button class="delDev danger" title="Delete">🗑️</button>
+    </div>`).join('') || '<small class="hint">No devices yet.</small>';
+  $('devList').querySelectorAll('.dev-row').forEach(row => {
+    const id = row.dataset.id;
+    row.querySelector('.saveDev').onclick = async () => {
+      await api('/api/devices/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, name: row.querySelector('.devName').value, color: row.querySelector('.devColor').value, icon: row.querySelector('.devIcon').value }) });
+      toast('Saved'); populateDeviceSelect();
+    };
+    row.querySelector('.rotateDev').onclick = async () => {
+      if (!confirm('Generate a new tracker key? The old one will stop working.')) return;
+      const r = await api('/api/devices/rotate-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      const { key } = await r.json();
+      $('newKeyBox').style.display = 'block'; $('newKeyText').textContent = key;
+    };
+    row.querySelector('.delDev').onclick = async () => {
+      if (!confirm('Delete this device and ALL its history?')) return;
+      await api('/api/devices/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+      populateDeviceSelect();
+    };
+  });
+}
+$('manageBtn').onclick = () => { $('manageModal').style.display = 'flex'; $('newKeyBox').style.display = 'none'; };
+$('closeManage').onclick = () => { $('manageModal').style.display = 'none'; };
+$('addDeviceBtn').onclick = async () => {
+  const name = $('newName').value.trim() || 'My Device';
+  const r = await api('/api/devices/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, icon: $('newIcon').value, color: $('newColor').value }) });
+  if (!r.ok) return toast('Could not add device');
+  const d = await r.json();
+  $('newKeyBox').style.display = 'block'; $('newKeyText').textContent = d.key;
+  $('newName').value = '';
+  populateDeviceSelect();
+};
+$('copyKeyBtn').onclick = () => { navigator.clipboard.writeText($('newKeyText').textContent); toast('Key copied'); };
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+populateDeviceSelect();
+</script>
+</body></html>

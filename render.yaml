@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: voltpulse
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATA_DIR
+        value: /data
+      - key: NODE_VERSION
+        value: 22
+    disk:
+      name: voltpulse-data
+      mountPath: /data
+      sizeGB: 1

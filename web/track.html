@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VoltPulse - Tracker</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/icon.svg">
+<style>
+:root{--bg:#0b0b0b;--panel:#161616;--border:#2a2a2a;--text:#f4f4f4;--muted:#999;--accent:#ffd400;--good:#4cd964;--bad:#ff6b6b}
+@media (prefers-color-scheme: light){
+  :root{--bg:#f3f3f1;--panel:#fff;--border:#e0e0dd;--text:#141414;--muted:#666;--accent:#b8860b;--good:#1f9d4a;--bad:#d8392a}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif;padding:20px;max-width:480px;margin:auto}
+h1{color:var(--accent);font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+input,button{width:100%;padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:16px;margin-bottom:10px;font-family:inherit}
+button{background:var(--accent);color:#000;font-weight:700;border:0}
+button.stop{background:var(--bad);color:#fff}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:12px;font-size:14px;line-height:1.7}
+.card b{color:var(--accent)}
+#st{font-weight:700}
+.ok{color:var(--good)}.bad{color:var(--bad)}
+small{color:var(--muted)}
+</style></head><body>
+<h1>⚡ VoltPulse</h1>
+<p class="sub">Tracker mode — this device will send its live location.</p>
+
+<input id="key" type="password" placeholder="Device key (from the admin dashboard)" autocomplete="off">
+<input id="server" type="text" placeholder="Server URL (e.g. https://voltpulse.onrender.com)" autocomplete="off">
+<button id="go">Start tracking</button>
+
+<div class="card">
+  Status: <span id="st">Idle</span><br>
+  Position: <b id="pos">-</b><br>
+  Accuracy: <b id="acc">-</b> &nbsp; Speed: <b id="spd">-</b><br>
+  Battery: <b id="bat">-</b><br>
+  Sent: <b id="sent">0</b> &nbsp; Queued offline: <b id="q">0</b><br>
+  Screen lock: <b id="wl">off</b>
+</div>
+<div class="card"><small>
+Keep this page open and the screen on while tracking (plug the phone in). Add this page to your Home screen for quick access.
+For tracking that survives the screen being off, use the Traccar Client app instead — see the project README for the one-line setup using this same device key.
+</small></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let watchId = null, wake = null, battery = null, lastSent = 0, sending = false, sent = 0;
+let queue = [];
+try { queue = JSON.parse(localStorage.vpq || '[]'); } catch {}
+$('key').value = localStorage.vpk || '';
+$('server').value = localStorage.vps || location.origin;
+const MIN_INTERVAL = 2000;
+const saveQ = () => { try { localStorage.vpq = JSON.stringify(queue.slice(-2000)); } catch {} $('q').textContent = queue.length; };
+const status = (t, cls) => { $('st').textContent = t; $('st').className = cls || ''; };
+
+if (navigator.getBattery) navigator.getBattery().then(b => { battery = b; });
+
+async function flush() {
+  if (sending || !queue.length) return;
+  sending = true;
+  const base = (localStorage.vps || location.origin).replace(/\/$/, '');
+  try {
+    while (queue.length) {
+      const batch = queue.slice(0, 50);
+      const r = await fetch(base + '/api/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-device-key': localStorage.vpk || '' },
+        body: JSON.stringify({ points: batch }), keepalive: true
+      });
+      if (r.status === 401) { status('Wrong device key', 'bad'); stop(); break; }
+      if (!r.ok) throw new Error('http ' + r.status);
+      queue.splice(0, batch.length); sent += batch.length;
+      $('sent').textContent = sent; saveQ();
+      status('Tracking - live', 'ok');
+    }
+  } catch { status('Offline - queuing points', 'bad'); }
+  sending = false;
+}
+
+function onPos(pos) {
+  const c = pos.coords, now = Date.now();
+  $('pos').textContent = c.latitude.toFixed(5) + ', ' + c.longitude.toFixed(5);
+  $('acc').textContent = Math.round(c.accuracy) + ' m';
+  $('spd').textContent = c.speed != null ? (c.speed * 3.6).toFixed(0) + ' km/h' : '-';
+  if (battery) $('bat').textContent = Math.round(battery.level * 100) + '%' + (battery.charging ? ' ⚡' : '');
+  if (now - lastSent < MIN_INTERVAL) return;
+  lastSent = now;
+  queue.push({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, spd: c.speed, hdg: c.heading, alt: c.altitude, batt: battery ? Math.round(battery.level * 100) : null, chg: battery ? battery.charging : null, ts: pos.timestamp });
+  saveQ(); flush();
+}
+function onErr(e) { status(e.code === 1 ? 'Location permission denied' : 'GPS error: ' + e.message, 'bad'); }
+
+async function lock() {
+  try { if ('wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); $('wl').textContent = 'on'; wake.addEventListener('release', () => $('wl').textContent = 'off'); } } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watchId !== null) lock(); });
+window.addEventListener('online', flush);
+
+function start() {
+  const k = $('key').value.trim(), s = $('server').value.trim();
+  if (!k) return status('Enter the device key', 'bad');
+  if (!s) return status('Enter the server URL', 'bad');
+  if (!navigator.geolocation) return status('Geolocation not supported', 'bad');
+  localStorage.vpk = k; localStorage.vps = s;
+  watchId = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  lock(); status('Starting...', '');
+  $('go').textContent = 'Stop tracking'; $('go').className = 'stop';
+}
+function stop() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  if (wake) { wake.release(); wake = null; }
+  $('go').textContent = 'Start tracking'; $('go').className = '';
+  if ($('st').className !== 'bad') status('Stopped', '');
+}
+$('go').onclick = () => watchId === null ? start() : stop();
+$('q').textContent = queue.length;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
+</body></html>
