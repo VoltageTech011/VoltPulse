@@ -46,7 +46,9 @@ This repo includes `render.yaml` (a Render Blueprint) — no Render-specific cod
 1. Push this repo to GitHub (done for you if you're reading this on GitHub already).
 2. In Render: **New → Blueprint**, pick this repo. Render reads `render.yaml` automatically.
 3. Set the `ADMIN_PASSWORD` environment variable when prompted (it's marked `sync: false` so Render asks you, rather than storing it in the repo).
-4. Deploy. The 1GB disk at `/data` keeps your location history across deploys.
+4. Deploy.
+
+> **Free tier note:** this Blueprint targets Render's free plan, which has no persistent disk and sleeps after 15 minutes idle. That means location history resets on every restart/redeploy, and the first ping after the service has been asleep may be delayed while it wakes up. To keep history permanently and avoid sleep/cold-starts, upgrade the service to the Starter plan and add a small persistent disk mounted at `/data` with `DATA_DIR=/data` set — then history survives restarts.
 
 Geolocation only works over **HTTPS** — Render gives you that automatically.
 

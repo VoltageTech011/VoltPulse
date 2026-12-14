@@ -12,11 +12,5 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
-      - key: DATA_DIR
-        value: /data
       - key: NODE_VERSION
         value: 22
-    disk:
-      name: voltpulse-data
-      mountPath: /data
-      sizeGB: 1
