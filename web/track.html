@@ -2,80 +2,113 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>VoltPulse - Tracker</title>
+<title>VoltPulse — Tracker</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b0b0b">
+<meta name="theme-color" content="#07080a">
 <link rel="icon" href="/icon.svg">
 <style>
-:root{--bg:#0b0b0b;--panel:#161616;--border:#2a2a2a;--text:#f4f4f4;--muted:#999;--accent:#ffd400;--good:#4cd964;--bad:#ff6b6b}
+:root{
+  --bg:#07080a; --bg2:#0d0f13;
+  --glass:rgba(255,255,255,.06); --glass-border:rgba(255,255,255,.12);
+  --text:#f2f3f6; --muted:#9aa2ad;
+  --accent:#8b5cf6; --accent-ink:#fff;
+  --good:#34d399; --bad:#fb7185;
+  --blur:20px; --radius:20px; --radius-sm:14px;
+}
 @media (prefers-color-scheme: light){
-  :root{--bg:#f3f3f1;--panel:#fff;--border:#e0e0dd;--text:#141414;--muted:#666;--accent:#b8860b;--good:#1f9d4a;--bad:#d8392a}
+  :root{ --bg:#eef0f4; --bg2:#e4e7ee; --glass:rgba(255,255,255,.6); --glass-border:rgba(20,20,30,.08); --text:#15161b; --muted:#5b616c; --accent:#6d28d9; --good:#0f9d63; --bad:#d8392a; }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,sans-serif;padding:20px;max-width:480px;margin:auto}
-h1{color:var(--accent);font-size:22px;margin:0 0 4px}
-.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
-input,button{width:100%;padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:16px;margin-bottom:10px;font-family:inherit}
-button{background:var(--accent);color:#000;font-weight:700;border:0}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0%, var(--bg2), var(--bg));color:var(--text);font:15px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:22px 18px 40px;max-width:480px;margin:auto}
+.icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.glass{background:var(--glass);backdrop-filter:blur(var(--blur)) saturate(140%);-webkit-backdrop-filter:blur(var(--blur)) saturate(140%);border:1px solid var(--glass-border);box-shadow:0 8px 32px rgba(0,0,0,.2)}
+h1{display:flex;align-items:center;gap:8px;color:var(--text);font-size:22px;margin:0 0 4px}
+h1 .icon{color:var(--accent);width:22px;height:22px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:13.5px}
+input{width:100%;padding:14px 15px;border-radius:var(--radius-sm);border:1px solid var(--glass-border);background:var(--glass);color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit}
+button{width:100%;padding:14px;border-radius:var(--radius-sm);border:0;font-weight:700;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
+button.pri{background:var(--accent);color:#fff}
 button.stop{background:var(--bad);color:#fff}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:12px;font-size:14px;line-height:1.7}
+button.sos{background:transparent;color:var(--bad);border:1.5px solid var(--bad)}
+.card{border-radius:var(--radius);padding:16px;margin-top:14px;font-size:14px;line-height:1.8}
 .card b{color:var(--accent)}
-#st{font-weight:700}
+.row{display:flex;justify-content:space-between}
+#st{font-weight:700;display:inline-flex;align-items:center;gap:5px}
 .ok{color:var(--good)}.bad{color:var(--bad)}
 small{color:var(--muted)}
+#ringOverlay{position:fixed;inset:0;z-index:4000;background:rgba(10,5,20,.9);backdrop-filter:blur(8px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px}
+#ringOverlay .icon{width:72px;height:72px;color:var(--accent);animation:shake 0.4s infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 </style></head><body>
-<h1>⚡ VoltPulse</h1>
-<p class="sub">Tracker mode — this device will send its live location.</p>
+<h1 id="brand"></h1>
+<p class="sub">Tracker mode — this device sends its live location to your VoltPulse dashboard.</p>
 
 <input id="key" type="password" placeholder="Device key (from the admin dashboard)" autocomplete="off">
-<input id="server" type="text" placeholder="Server URL (e.g. https://voltpulse.onrender.com)" autocomplete="off">
-<button id="go">Start tracking</button>
+<input id="server" type="text" placeholder="Server URL (e.g. https://voltpulse-xroo.onrender.com)" autocomplete="off">
+<button class="pri" id="go"></button>
+<button class="sos" id="sos"></button>
 
-<div class="card">
-  Status: <span id="st">Idle</span><br>
-  Position: <b id="pos">-</b><br>
-  Accuracy: <b id="acc">-</b> &nbsp; Speed: <b id="spd">-</b><br>
-  Battery: <b id="bat">-</b><br>
-  Sent: <b id="sent">0</b> &nbsp; Queued offline: <b id="q">0</b><br>
-  Screen lock: <b id="wl">off</b>
+<div class="card glass">
+  <div class="row">Status <span id="st">Idle</span></div>
+  <div class="row">Position <b id="pos">-</b></div>
+  <div class="row">Accuracy <b id="acc">-</b></div>
+  <div class="row">Speed <b id="spd">-</b></div>
+  <div class="row">Battery <b id="bat">-</b></div>
+  <div class="row">Sent <b id="sent">0</b></div>
+  <div class="row">Queued offline <b id="q">0</b></div>
+  <div class="row">Screen lock <b id="wl">off</b></div>
 </div>
-<div class="card"><small>
-Keep this page open and the screen on while tracking (plug the phone in). Add this page to your Home screen for quick access.
-For tracking that survives the screen being off, use the Traccar Client app instead — see the project README for the one-line setup using this same device key.
+<div class="card glass"><small>
+Keep this page open and the screen on while tracking (plug the phone in). Add this page to your Home screen for quick access.<br><br>
+For tracking that survives the screen being off, use the <b>Traccar Client</b> app instead with this same device key — see the project README.<br><br>
+The <b>SOS</b> button instantly sends your current location with an urgent flag, so it shows up immediately on the dashboard.
 </small></div>
 
+<div id="ringOverlay">
+  <span id="ringIcon"></span>
+  <div style="font-size:19px;font-weight:700">Someone is looking for this phone</div>
+  <button class="pri" id="dismissRing" style="width:auto;padding:12px 28px">Dismiss</button>
+</div>
+
+<script src="/icons.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let watchId = null, wake = null, battery = null, lastSent = 0, sending = false, sent = 0;
+$('brand').innerHTML = svgIcon('bolt') + '<span>VoltPulse</span>';
+$('go').innerHTML = svgIcon('play') + '<span>Start tracking</span>';
+$('sos').innerHTML = svgIcon('alert') + '<span>Send SOS</span>';
+$('ringIcon').innerHTML = svgIcon('bell');
+
+let watchId = null, wake = null, battery = null, lastSent = 0, sending = false, sent = 0, ringEs = null;
 let queue = [];
 try { queue = JSON.parse(localStorage.vpq || '[]'); } catch {}
 $('key').value = localStorage.vpk || '';
 $('server').value = localStorage.vps || location.origin;
 const MIN_INTERVAL = 2000;
 const saveQ = () => { try { localStorage.vpq = JSON.stringify(queue.slice(-2000)); } catch {} $('q').textContent = queue.length; };
-const status = (t, cls) => { $('st').textContent = t; $('st').className = cls || ''; };
+const status = (t, cls, icon) => { $('st').innerHTML = (icon ? svgIcon(icon) : '') + '<span>' + t + '</span>'; $('st').className = cls || ''; };
 
 if (navigator.getBattery) navigator.getBattery().then(b => { battery = b; });
+
+function base() { return (localStorage.vps || location.origin).replace(/\/$/, ''); }
 
 async function flush() {
   if (sending || !queue.length) return;
   sending = true;
-  const base = (localStorage.vps || location.origin).replace(/\/$/, '');
   try {
     while (queue.length) {
       const batch = queue.slice(0, 50);
-      const r = await fetch(base + '/api/ping', {
+      const r = await fetch(base() + '/api/ping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-device-key': localStorage.vpk || '' },
         body: JSON.stringify({ points: batch }), keepalive: true
       });
-      if (r.status === 401) { status('Wrong device key', 'bad'); stop(); break; }
+      if (r.status === 401) { status('Wrong device key', 'bad', 'alert'); stop(); break; }
       if (!r.ok) throw new Error('http ' + r.status);
       queue.splice(0, batch.length); sent += batch.length;
       $('sent').textContent = sent; saveQ();
-      status('Tracking - live', 'ok');
+      status('Tracking — live', 'ok', 'pulse');
     }
-  } catch { status('Offline - queuing points', 'bad'); }
+  } catch { status('Offline — queuing points', 'bad', 'cloud'); }
   sending = false;
 }
 
@@ -90,7 +123,7 @@ function onPos(pos) {
   queue.push({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, spd: c.speed, hdg: c.heading, alt: c.altitude, batt: battery ? Math.round(battery.level * 100) : null, chg: battery ? battery.charging : null, ts: pos.timestamp });
   saveQ(); flush();
 }
-function onErr(e) { status(e.code === 1 ? 'Location permission denied' : 'GPS error: ' + e.message, 'bad'); }
+function onErr(e) { status(e.code === 1 ? 'Location permission denied' : 'GPS error: ' + e.message, 'bad', 'alert'); }
 
 async function lock() {
   try { if ('wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); $('wl').textContent = 'on'; wake.addEventListener('release', () => $('wl').textContent = 'off'); } } catch {}
@@ -98,25 +131,56 @@ async function lock() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watchId !== null) lock(); });
 window.addEventListener('online', flush);
 
+function connectRing() {
+  if (ringEs) ringEs.close();
+  const k = localStorage.vpk; if (!k) return;
+  ringEs = new EventSource(base() + '/api/ring-wait?key=' + encodeURIComponent(k));
+  ringEs.addEventListener('ring', () => {
+    $('ringOverlay').style.display = 'flex';
+    try { if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400, 200, 400]); } catch {}
+    let n = 0;
+    const beep = () => { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 1046; o.connect(g); g.connect(ac.destination); g.gain.value = 0.2; o.start(); setTimeout(() => o.stop(), 350); } catch {} };
+    const t = setInterval(() => { beep(); if (++n >= 8) clearInterval(t); }, 500);
+    beep();
+  });
+}
+$('dismissRing').onclick = () => { $('ringOverlay').style.display = 'none'; };
+
 function start() {
   const k = $('key').value.trim(), s = $('server').value.trim();
-  if (!k) return status('Enter the device key', 'bad');
-  if (!s) return status('Enter the server URL', 'bad');
-  if (!navigator.geolocation) return status('Geolocation not supported', 'bad');
+  if (!k) return status('Enter the device key', 'bad', 'alert');
+  if (!s) return status('Enter the server URL', 'bad', 'alert');
+  if (!navigator.geolocation) return status('Geolocation not supported', 'bad', 'alert');
   localStorage.vpk = k; localStorage.vps = s;
   watchId = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
-  lock(); status('Starting...', '');
-  $('go').textContent = 'Stop tracking'; $('go').className = 'stop';
+  lock(); connectRing(); status('Starting…', '', 'pulse');
+  $('go').innerHTML = svgIcon('pause') + '<span>Stop tracking</span>'; $('go').className = 'stop';
 }
 function stop() {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
   if (wake) { wake.release(); wake = null; }
-  $('go').textContent = 'Start tracking'; $('go').className = '';
-  if ($('st').className !== 'bad') status('Stopped', '');
+  if (ringEs) { ringEs.close(); ringEs = null; }
+  $('go').innerHTML = svgIcon('play') + '<span>Start tracking</span>'; $('go').className = 'pri';
+  if ($('st').className !== 'bad') status('Stopped', '', 'pulse');
 }
 $('go').onclick = () => watchId === null ? start() : stop();
+$('sos').onclick = async () => {
+  if (!localStorage.vpk) return status('Start tracking first', 'bad', 'alert');
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const c = pos.coords;
+    try {
+      await fetch(base() + '/api/ping', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-device-key': localStorage.vpk },
+        body: JSON.stringify({ lat: c.latitude, lng: c.longitude, acc: c.accuracy, spd: c.speed, ts: Date.now(), sos: true })
+      });
+      status('SOS sent', 'ok', 'alert');
+    } catch { status('SOS failed to send — check connection', 'bad', 'alert'); }
+  }, () => status('Could not get location for SOS', 'bad', 'alert'), { enableHighAccuracy: true, timeout: 15000 });
+};
 $('q').textContent = queue.length;
+if (localStorage.vpk) connectRing();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 </body></html>

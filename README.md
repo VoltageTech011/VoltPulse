@@ -22,14 +22,21 @@ Each device gets its own **device key** (generated from the admin dashboard) so 
 
 ## Features
 
-- **Multi-device admin dashboard** — add/rename/recolor/delete devices, regenerate a device's key, switch between devices on one map
+- **Multi-device admin dashboard** at `/admin` — add/rename/recolor devices, regenerate a device's key, switch between devices on one map
+- **Glassmorphic dark/light UI** — blurred glass bubbles, a floating icon dock, no emoji anywhere (a hand-built inline SVG icon set, zero external icon library)
 - **Live map** — Leaflet + OpenStreetMap, satellite toggle, auto-follow, pulsing live marker in each device's color
-- **History & trails** — 15 min to 7 days, GPX export
+- **Reverse-geocoded address** — shows a real place name instead of raw coordinates (OpenStreetMap Nominatim), with coordinates kept as a subtitle
+- **Live weather** at the device's current location (Open-Meteo, no API key)
+- **History, trails & trip replay** — 15 min to 7 days, GPX export, scrub through where a device has been with a play/pause + slider
 - **Geofences** — draw a zone on the map; get an enter/exit event logged and pushed live
-- **Stats & badges** — distance moved, max speed, active-day streak, fun unlockable badges with a toast when you earn one
+- **Low-battery & speed alerts** — set a battery threshold or a speed limit per device; breaching either logs an event and pushes a live alert
+- **Ring my phone** — admin button that makes an open tracker page ring + vibrate loudly, for finding a nearby device
+- **SOS button** (on the tracker page) — instantly sends an urgent, flagged location ping
+- **Stats & badges** — distance moved, max speed, active-day streak, unlockable badges with a confetti burst + toast when you earn one
+- **Live chime** — optional short beep on every incoming live point
 - **Dark & light themes** — toggle, remembered per browser
 - **Expiring share links** — give someone a view-only link to one device that dies after N hours
-- **Two ways to track a phone** — an installable PWA (screen-on) and Traccar Client (works with the screen off)
+- **Two ways to track a phone** — an installable PWA at `/track` (screen-on) and Traccar Client (works with the screen off)
 
 ## Run locally
 
@@ -70,18 +77,22 @@ Geolocation only works over **HTTPS** — Render gives you that automatically.
 
 | Endpoint | Method | Who | Purpose |
 |---|---|---|---|
+| `/admin` | GET | — | the dashboard (same page as `/`) |
+| `/track` | GET | — | the phone tracker page |
 | `/api/login` | POST | — | admin login |
-| `/api/ping` | POST | device key | push location points |
+| `/api/ping` | POST | device key | push location points (pass `sos:true` for an SOS ping) |
 | `/api/osmand` | GET | device key (query) | Traccar-protocol ingest |
+| `/api/ring-wait` | GET (SSE) | device key (query) | tracker page waits here to be "rung" |
+| `/api/ring` | POST | admin | ring the device's open tracker page |
 | `/api/devices` | GET | session | list visible devices |
 | `/api/devices/add` | POST | admin | create device, returns key once |
-| `/api/devices/update` | POST | admin | rename/recolor/re-icon |
+| `/api/devices/update` | POST | admin | rename/recolor/re-icon, set alert thresholds |
 | `/api/devices/rotate-key` | POST | admin | invalidate old key, issue new one |
 | `/api/devices/delete` | POST | admin | remove device + its history |
 | `/api/last`, `/api/history`, `/api/gpx` | GET | session | current/past location |
 | `/api/stats` | GET | session | distance, speed, badges |
 | `/api/geofences` | GET/POST/DELETE | session/admin | zones |
-| `/api/events` | GET | session | geofence enter/exit log |
+| `/api/events` | GET | session | geofence/battery/speed/SOS log |
 | `/api/stream` | GET (SSE) | session | live push |
 | `/api/share` | POST | admin | create an expiring view-only link |
 

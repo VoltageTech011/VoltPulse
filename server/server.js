@@ -29,7 +29,9 @@ db.exec(`
     name TEXT NOT NULL,
     key_hash TEXT NOT NULL,
     color TEXT DEFAULT '#ffd400',
-    icon TEXT DEFAULT '📱',
+    icon TEXT DEFAULT 'smartphone',
+    speed_alert_kmh REAL,
+    low_batt_pct INTEGER DEFAULT 15,
     created_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS points (
@@ -56,10 +58,10 @@ db.exec(`
 `);
 
 const q = {
-  insertDevice: db.prepare('INSERT INTO devices (id,name,key_hash,color,icon,created_at) VALUES (?,?,?,?,?,?)'),
-  listDevices: db.prepare('SELECT id,name,color,icon,created_at FROM devices ORDER BY created_at ASC'),
+  insertDevice: db.prepare('INSERT INTO devices (id,name,key_hash,color,icon,speed_alert_kmh,low_batt_pct,created_at) VALUES (?,?,?,?,?,?,?,?)'),
+  listDevices: db.prepare('SELECT id,name,color,icon,speed_alert_kmh,low_batt_pct,created_at FROM devices ORDER BY created_at ASC'),
   getDevice: db.prepare('SELECT * FROM devices WHERE id = ?'),
-  updateDevice: db.prepare('UPDATE devices SET name=?, color=?, icon=? WHERE id=?'),
+  updateDevice: db.prepare('UPDATE devices SET name=?, color=?, icon=?, speed_alert_kmh=?, low_batt_pct=? WHERE id=?'),
   deleteDevice: db.prepare('DELETE FROM devices WHERE id=?'),
   deletePointsFor: db.prepare('DELETE FROM points WHERE device_id=?'),
   deleteGeofencesFor: db.prepare('DELETE FROM geofences WHERE device_id=?'),
@@ -131,7 +133,18 @@ function broadcast(deviceId, event, data) {
     if (set) for (const c of set) c.write(msg);
   }
 }
-setInterval(() => { for (const set of clients.values()) for (const c of set) c.write(': ping\n\n'); }, 20000);
+// device-key-authenticated channel, used by the tracker page/app itself (no session) e.g. for "ring my phone"
+const ringWaiters = new Map(); // deviceId -> Set(res)
+function sendRing(deviceId) {
+  const set = ringWaiters.get(deviceId);
+  if (!set || !set.size) return false;
+  for (const c of set) c.write(`event: ring\ndata: {}\n\n`);
+  return true;
+}
+setInterval(() => {
+  for (const set of clients.values()) for (const c of set) c.write(': ping\n\n');
+  for (const set of ringWaiters.values()) for (const c of set) c.write(': ping\n\n');
+}, 20000);
 
 // ---------- geofence state (in-memory, resets on restart) ----------
 const geoState = new Map(); // `${deviceId}:${geofenceId}` -> boolean inside
@@ -151,6 +164,32 @@ function checkGeofences(deviceId, p) {
   }
 }
 
+// ---------- low battery + speed alerts ----------
+const battState = new Map(); // deviceId -> boolean belowThreshold
+const lastSpeedAlert = new Map(); // deviceId -> ts
+function checkAlerts(deviceId, p, dev) {
+  if (p.batt != null && dev.low_batt_pct) {
+    const below = p.batt <= dev.low_batt_pct;
+    const was = battState.get(deviceId);
+    if (was !== undefined && was === false && below) {
+      const msg = `Low battery: ${p.batt}%`;
+      q.insertEvent.run(deviceId, 'battery', msg, p.ts);
+      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts });
+    }
+    battState.set(deviceId, below);
+  }
+  if (p.spd != null && dev.speed_alert_kmh) {
+    const kmh = p.spd * 3.6;
+    const last = lastSpeedAlert.get(deviceId) || 0;
+    if (kmh > dev.speed_alert_kmh && p.ts - last > 120000) {
+      const msg = `Speed alert: ${Math.round(kmh)} km/h`;
+      q.insertEvent.run(deviceId, 'speed', msg, p.ts);
+      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts });
+      lastSpeedAlert.set(deviceId, p.ts);
+    }
+  }
+}
+
 // ---------- ingest ----------
 function clean(p) {
   if (!p || typeof p !== 'object') return null;
@@ -164,7 +203,8 @@ function clean(p) {
   return { lat, lng, ts, acc: n(p.acc), spd: n(p.spd), hdg: n(p.hdg), alt: n(p.alt), batt: n(p.batt), chg: p.chg === true ? 1 : p.chg === false ? 0 : null };
 }
 const lastStoredByDevice = new Map();
-function ingest(deviceId, list) {
+function ingest(dev, list) {
+  const deviceId = dev.id;
   const items = list.map(clean).filter(Boolean).sort((a, b) => a.ts - b.ts);
   let n = 0;
   for (const p of items) {
@@ -175,6 +215,7 @@ function ingest(deviceId, list) {
       if (!prev || p.ts >= prev.ts) lastStoredByDevice.set(deviceId, p);
       n++;
       checkGeofences(deviceId, p);
+      checkAlerts(deviceId, p, dev);
     }
     broadcast(deviceId, 'point', { deviceId, ...p, chg: p.chg == null ? null : !!p.chg });
   }
@@ -207,12 +248,12 @@ function computeStats(deviceId, from, to) {
   }
   const km = distance / 1000;
   const badges = [];
-  if (km >= 1) badges.push({ icon: '🚶', label: '1km+ moved' });
-  if (km >= 10) badges.push({ icon: '🚗', label: '10km+ moved' });
-  if (km >= 100) badges.push({ icon: '🛣️', label: '100km+ moved' });
-  if (maxSpeed * 3.6 >= 80) badges.push({ icon: '⚡', label: 'Speed demon (80+ km/h)' });
-  if (days.size >= 7) badges.push({ icon: '📆', label: '7-day streak' });
-  if (pts.length >= 1000) badges.push({ icon: '📍', label: '1000+ points logged' });
+  if (km >= 1) badges.push({ icon: 'route', label: '1km+ moved' });
+  if (km >= 10) badges.push({ icon: 'route', label: '10km+ moved' });
+  if (km >= 100) badges.push({ icon: 'trend', label: '100km+ moved' });
+  if (maxSpeed * 3.6 >= 80) badges.push({ icon: 'bolt', label: 'Speed demon (80+ km/h)' });
+  if (days.size >= 7) badges.push({ icon: 'calendar', label: '7-day streak' });
+  if (pts.length >= 1000) badges.push({ icon: 'pin', label: '1000+ points logged' });
   return { distanceKm: +km.toFixed(2), maxSpeedKmh: +(maxSpeed * 3.6).toFixed(1), activeDays: days.size, points: pts.length, badges };
 }
 
@@ -247,7 +288,29 @@ const server = http.createServer(async (req, res) => {
       if (!dev) return json(res, 401, { error: 'bad device key' });
       const b = await body(req);
       const list = Array.isArray(b.points) ? b.points.slice(0, 200) : [b];
-      return json(res, 200, { ok: true, n: ingest(dev.id, list), device: dev.name });
+      const n = ingest(dev, list);
+      if (b.sos === true) {
+        const ts = Date.now();
+        q.insertEvent.run(dev.id, 'sos', 'SOS triggered from the tracker', ts);
+        broadcast(dev.id, 'alert', { deviceId: dev.id, message: 'SOS triggered', ts, urgent: true });
+      }
+      return json(res, 200, { ok: true, n, device: dev.name });
+    }
+
+    // ---- "ring my phone": the tracker page (authenticated by device key) waits here for a ring ----
+    if (p === '/api/ring-wait') {
+      const key = url.searchParams.get('key') || '';
+      const keyHash = sha256(key);
+      const devices = q.listDevices.all();
+      let dev = null;
+      for (const d of devices) { const full = q.getDevice.get(d.id); if (full && safeEq(full.key_hash, keyHash)) { dev = full; break; } }
+      if (!dev) { res.writeHead(401); return res.end('bad device key'); }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+      res.write(`event: hello\ndata: {}\n\n`);
+      if (!ringWaiters.has(dev.id)) ringWaiters.set(dev.id, new Set());
+      ringWaiters.get(dev.id).add(res);
+      req.on('close', () => ringWaiters.get(dev.id)?.delete(res));
+      return;
     }
 
     // ---- Traccar / OsmAnd protocol ingest ----
@@ -264,7 +327,7 @@ const server = http.createServer(async (req, res) => {
       else if (ts) ts = Date.parse(ts) || Date.now();
       else ts = Date.now();
       const knots = qs.get('speed');
-      ingest(dev.id, [{
+      ingest(dev, [{
         lat: qs.get('lat'), lng: qs.get('lon'), ts,
         acc: qs.get('accuracy') || qs.get('hdop'),
         spd: knots !== null ? +knots * 0.514444 : null,
@@ -305,14 +368,18 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { devices: d ? [{ id: d.id, name: d.name, color: d.color, icon: d.icon }] : [], role: 'share' });
       }
 
+      const ICON_IDS = ['smartphone', 'truck', 'bike', 'watch', 'key', 'briefcase'];
+
       if (p === '/api/devices/add' && req.method === 'POST') {
         if (!isAdmin) return json(res, 403, { error: 'admin only' });
         const b = await body(req);
         const name = (b.name || 'My Device').toString().slice(0, 40);
         const color = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#ffd400';
-        const icon = (b.icon || '📱').toString().slice(0, 4);
+        const icon = ICON_IDS.includes(b.icon) ? b.icon : 'smartphone';
+        const speedAlertKmh = b.speedAlertKmh ? Math.max(5, +b.speedAlertKmh) : null;
+        const lowBattPct = b.lowBattPct != null ? Math.max(0, Math.min(100, +b.lowBattPct)) : 15;
         const id = newId(), key = newKey();
-        q.insertDevice.run(id, name, sha256(key), color, icon, Date.now());
+        q.insertDevice.run(id, name, sha256(key), color, icon, speedAlertKmh, lowBattPct, Date.now());
         return json(res, 200, { id, name, color, icon, key });
       }
 
@@ -323,9 +390,17 @@ const server = http.createServer(async (req, res) => {
         if (!d) return json(res, 404, { error: 'not found' });
         const name = (b.name || d.name).toString().slice(0, 40);
         const color = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : d.color;
-        const icon = (b.icon || d.icon).toString().slice(0, 4);
-        q.updateDevice.run(name, color, icon, b.id);
+        const icon = ICON_IDS.includes(b.icon) ? b.icon : d.icon;
+        const speedAlertKmh = b.speedAlertKmh !== undefined ? (b.speedAlertKmh ? Math.max(5, +b.speedAlertKmh) : null) : d.speed_alert_kmh;
+        const lowBattPct = b.lowBattPct !== undefined ? Math.max(0, Math.min(100, +b.lowBattPct)) : d.low_batt_pct;
+        q.updateDevice.run(name, color, icon, speedAlertKmh, lowBattPct, b.id);
         return json(res, 200, { ok: true });
+      }
+
+      if (p === '/api/ring' && req.method === 'POST') {
+        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        const delivered = sendRing(effectiveDevice);
+        return json(res, 200, { ok: true, delivered });
       }
 
       if (p === '/api/devices/rotate-key' && req.method === 'POST') {
@@ -427,10 +502,10 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not found' });
     }
 
-    // ---- static ----
-    if (p === '/' || p === '/index.html') return serveStatic(res, 'index.html');
+    // ---- static (clean routes) ----
+    if (p === '/' || p === '/index.html' || p === '/admin') return serveStatic(res, 'index.html');
     if (p === '/track' || p === '/track.html') return serveStatic(res, 'track.html');
-    if (['/manifest.webmanifest', '/sw.js', '/icon.svg'].includes(p)) return serveStatic(res, p.slice(1));
+    if (['/manifest.webmanifest', '/sw.js', '/icon.svg', '/icons.js'].includes(p)) return serveStatic(res, p.slice(1));
     res.writeHead(404); res.end('Not found');
   } catch (e) {
     if (!res.headersSent) json(res, 400, { error: 'bad request' });
