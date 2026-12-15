@@ -35,7 +35,7 @@ jobs:
           name: voltpulse-tracker-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Publish latest build as a GitHub Release
+      - name: Publish latest debug build as a GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,3 +47,40 @@ jobs:
             --repo "${{ github.repository }}" \
             --title "VoltPulse Tracker — latest build" \
             --notes "Automated debug build of the VoltPulse Android tracker from commit ${{ github.sha }}. Install with 'unknown sources' enabled."
+
+      - name: Decode release keystore
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/voltpulse-release.jks"
+
+      - name: Build signed release APK
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ format('{0}/voltpulse-release.jks', runner.temp) }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        with:
+          name: voltpulse-tracker-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish latest signed release build as a GitHub Release
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view tracker-release-latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete tracker-release-latest --repo "${{ github.repository }}" --yes --cleanup-tag
+          fi
+          gh release create tracker-release-latest \
+            android/app/build/outputs/apk/release/app-release.apk \
+            --repo "${{ github.repository }}" \
+            --title "VoltPulse Tracker — signed release build" \
+            --notes "Signed release build of the VoltPulse Android tracker from commit ${{ github.sha }}. Install with 'unknown sources' enabled."
