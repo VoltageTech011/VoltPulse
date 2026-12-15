@@ -8,6 +8,9 @@ on:
       - '.github/workflows/android.yml'
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,3 +34,14 @@ jobs:
         with:
           name: voltpulse-tracker-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish latest build as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create tracker-latest \
+            android/app/build/outputs/apk/debug/app-debug.apk \
+            --repo "${{ github.repository }}" \
+            --title "VoltPulse Tracker — latest build" \
+            --notes "Automated debug build of the VoltPulse Android tracker from commit ${{ github.sha }}. Install with 'unknown sources' enabled." \
+            --clobber
