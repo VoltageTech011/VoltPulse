@@ -39,9 +39,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view tracker-latest --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete tracker-latest --repo "${{ github.repository }}" --yes --cleanup-tag
+          fi
           gh release create tracker-latest \
             android/app/build/outputs/apk/debug/app-debug.apk \
             --repo "${{ github.repository }}" \
             --title "VoltPulse Tracker — latest build" \
-            --notes "Automated debug build of the VoltPulse Android tracker from commit ${{ github.sha }}. Install with 'unknown sources' enabled." \
-            --clobber
+            --notes "Automated debug build of the VoltPulse Android tracker from commit ${{ github.sha }}. Install with 'unknown sources' enabled."
