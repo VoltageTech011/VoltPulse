@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="⚡ VoltPulse"
+        android:textColor="@color/accent"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="4dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Background tracker — keeps reporting location locked and screen off."
+        android:textColor="@color/muted"
+        android:textSize="13sp"
+        android:layout_marginBottom="20dp"/>
+
+    <EditText
+        android:id="@+id/deviceKey"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Device key (from the admin dashboard)"
+        android:inputType="textPassword"
+        android:textColor="@color/text"
+        android:textColorHint="@color/muted"
+        android:layout_marginBottom="10dp"/>
+
+    <EditText
+        android:id="@+id/serverUrl"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Server URL"
+        android:inputType="textUri"
+        android:textColor="@color/text"
+        android:textColorHint="@color/muted"
+        android:layout_marginBottom="16dp"/>
+
+    <Button
+        android:id="@+id/toggleBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Start tracking"
+        android:backgroundTint="@color/accent"
+        android:textColor="#FFFFFFFF"
+        android:layout_marginBottom="10dp"/>
+
+    <Button
+        android:id="@+id/sosBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Send SOS"
+        android:backgroundTint="@color/bad"
+        android:textColor="#FFFFFFFF"
+        android:layout_marginBottom="20dp"/>
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Status: Idle"
+        android:textColor="@color/text"
+        android:textSize="14sp"
+        android:lineSpacingExtra="6dp"
+        android:layout_marginBottom="16dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Keep this app excluded from battery optimization (you'll be prompted) so Android doesn't kill the background service. The SOS button instantly sends your current location with an urgent flag."
+        android:textColor="@color/muted"
+        android:textSize="12sp"/>
+
+</LinearLayout>
+</ScrollView>
