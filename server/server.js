@@ -101,6 +101,15 @@ const verifyPassword = (pw, stored) => {
 };
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@voltpulse.local').toLowerCase();
 
+// Bump these whenever a new Android build is published, so installed apps can prompt
+// their own user to update. versionCode must match android/app/build.gradle's versionCode.
+const APP_LATEST = {
+  versionCode: 2,
+  versionName: '1.1.0',
+  apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
+  notes: 'Offline retry queue, more reliable SOS, configurable ping interval, and in-app update checks.'
+};
+
 const q = {
   insertDevice: db.prepare('INSERT INTO devices (id,name,key_hash,color,icon,speed_alert_kmh,low_batt_pct,created_at) VALUES (?,?,?,?,?,?,?,?)'),
   listDevices: db.prepare('SELECT id,name,color,icon,speed_alert_kmh,low_batt_pct,created_at FROM devices ORDER BY created_at ASC'),
@@ -461,6 +470,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/health') return json(res, 200, { ok: true });
     if (p === '/api/config') return json(res, 200, { googleClientId: process.env.GOOGLE_CLIENT_ID || null });
+    if (p === '/api/app/version') return json(res, 200, APP_LATEST);
 
     // ---- tracker ingest (device pushes its own location) ----
     if (p === '/api/ping' && req.method === 'POST') {

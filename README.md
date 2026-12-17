@@ -115,6 +115,7 @@ Geolocation only works over **HTTPS** — Render gives you that automatically.
 | `/api/logout` | POST | session | sign out |
 | `/api/me` | GET | session | current account info (`isSiteAdmin`, premium, banned, etc.) |
 | `/api/config` | GET | — | public config, e.g. whether Google Sign-In is available |
+| `/api/app/version` | GET | — | latest published Android build info, used by the app's in-app update check |
 | `/api/ping` | POST | device key | push location points (pass `sos:true` for an SOS ping) |
 | `/api/osmand` | GET | device key (query) | Traccar-protocol ingest |
 | `/api/ring-wait` | GET (SSE) | device key (query) | tracker page waits here to be "rung" |
@@ -145,7 +146,9 @@ Geolocation only works over **HTTPS** — Render gives you that automatically.
 
 ## Android app
 
-`android/` contains a native Android tracker app (Kotlin, foreground service) that's built and compiled via GitHub Actions (`.github/workflows/android.yml`), not in this build environment — this environment has no Android SDK, so every change to `android/` is verified by the real CI build rather than locally. It supports configurable ping intervals, an offline retry queue for when connectivity drops, a fresh-location SOS flow, and notification actions to stop tracking or send an SOS without opening the app. The PWA at `/track` and Traccar Client (above) remain the two other ways to track a phone.
+`android/` contains a native Android tracker app (Kotlin, foreground service) that's built and compiled via GitHub Actions (`.github/workflows/android.yml`), not in this build environment — this environment has no Android SDK, so every change to `android/` is verified by the real CI build rather than locally. It supports configurable ping intervals, an offline retry queue for when connectivity drops, a fresh-location SOS flow, notification actions to stop tracking or send an SOS without opening the app, and an in-app update check (see below). The PWA at `/track` and Traccar Client (above) remain the two other ways to track a phone.
+
+**In-app updates:** every time the app opens, it asks the server's `/api/app/version` for the latest published `versionCode`. If it's newer than the installed build, a dialog offers "Update now" — tapping it downloads the new APK (via Android's DownloadManager, so it's visible in the notification shade) and opens the installer automatically when the download finishes; "Later" dismisses it until the next build. The first time this happens on a phone, Android will also ask the user to allow VoltPulse to install updates ("install unknown apps") — this is normal for apps distributed outside the Play Store. **When you ship a new Android build, remember to bump both `versionCode`/`versionName` in `android/app/build.gradle` and the matching `APP_LATEST` object in `server/server.js`** — that's what tells already-installed apps a new version exists.
 
 ## Privacy / safety
 

@@ -91,6 +91,13 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.startForegroundService(this, i)
             statusView.text = "Status: SOS sent"
         }
+
+        UpdateChecker.checkForUpdate(this)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        UpdateChecker.unregisterReceiver(this)
     }
 
     override fun onResume() {

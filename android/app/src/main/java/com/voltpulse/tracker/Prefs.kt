@@ -45,4 +45,8 @@ object Prefs {
         prefs(ctx).edit().putString("pending_queue", arr.toString()).apply()
     }
     fun queueSize(ctx: Context): Int = queueAll(ctx).length()
+
+    // version code the user tapped "Later" on, so we don't nag again for the same build
+    fun getDismissedUpdateVersion(ctx: Context): Int = prefs(ctx).getInt("dismissed_update_version", 0)
+    fun setDismissedUpdateVersion(ctx: Context, v: Int) { prefs(ctx).edit().putInt("dismissed_update_version", v).apply() }
 }
