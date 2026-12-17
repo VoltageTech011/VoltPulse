@@ -1,6 +1,7 @@
 package com.voltpulse.tracker
 
 import android.content.Context
+import org.json.JSONArray
 
 object Prefs {
     private const val NAME = "voltpulse_prefs"
@@ -15,4 +16,33 @@ object Prefs {
 
     fun isTracking(ctx: Context): Boolean = prefs(ctx).getBoolean("tracking", false)
     fun setTracking(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("tracking", v).apply() }
+
+    // ping interval in ms, selectable in the app (5s / 15s / 30s / 60s)
+    fun getIntervalMs(ctx: Context): Long = prefs(ctx).getLong("interval_ms", 5000L)
+    fun setIntervalMs(ctx: Context, v: Long) { prefs(ctx).edit().putLong("interval_ms", v).apply() }
+
+    fun getLastSyncAt(ctx: Context): Long = prefs(ctx).getLong("last_sync_at", 0L)
+    fun setLastSyncAt(ctx: Context, v: Long) { prefs(ctx).edit().putLong("last_sync_at", v).apply() }
+    fun getLastSyncOk(ctx: Context): Boolean = prefs(ctx).getBoolean("last_sync_ok", false)
+    fun setLastSyncOk(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("last_sync_ok", v).apply() }
+
+    // ---- small offline queue: pings that failed to upload, retried on the next attempt ----
+    private const val MAX_QUEUE = 200
+    @Synchronized
+    fun queueAdd(ctx: Context, json: String) {
+        val arr = queueAll(ctx)
+        arr.put(org.json.JSONObject(json))
+        while (arr.length() > MAX_QUEUE) arr.remove(0)
+        prefs(ctx).edit().putString("pending_queue", arr.toString()).apply()
+    }
+    @Synchronized
+    fun queueAll(ctx: Context): JSONArray {
+        val raw = prefs(ctx).getString("pending_queue", "[]") ?: "[]"
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+    @Synchronized
+    fun queueSet(ctx: Context, arr: JSONArray) {
+        prefs(ctx).edit().putString("pending_queue", arr.toString()).apply()
+    }
+    fun queueSize(ctx: Context): Int = queueAll(ctx).length()
 }

@@ -33,11 +33,11 @@ html,body{height:100%;margin:0;background:radial-gradient(circle at 20% 0%, var(
 .top{position:absolute;z-index:1000;top:14px;left:14px;right:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .pill{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px}
 .brand{font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:7px;color:var(--text)}
-.brand .icon{color:var(--accent);width:19px;height:19px}
-.dot{width:9px;height:9px;border-radius:50%;background:#777;flex:none;box-shadow:0 0 0 0 transparent;transition:.2s}
-.dot.live{background:var(--good);box-shadow:0 0 10px var(--good)}
-.dot.stale{background:var(--warn)}
-.dot.off{background:var(--bad)}
+.brand .icon{color:var(--muted);width:19px;height:19px}
+.dot{width:10px;height:10px;border-radius:50%;background:#777;flex:none;box-shadow:0 0 0 2px var(--bg);transition:.2s}
+.dot.live{background:var(--good);box-shadow:0 0 0 2px var(--bg),0 0 10px 1px var(--good)}
+.dot.stale{background:var(--warn);box-shadow:0 0 0 2px var(--bg),0 0 7px 1px var(--warn)}
+.dot.off{background:var(--bad);box-shadow:0 0 0 2px var(--bg),0 0 7px 1px var(--bad)}
 #ago{color:var(--muted);font-size:12.5px;white-space:nowrap}
 select{appearance:none;background:transparent;color:var(--text);border:0;font:inherit;font-weight:600;padding-right:4px;cursor:pointer}
 select:focus{outline:none}
@@ -47,13 +47,15 @@ select:focus{outline:none}
 .iconbtn.danger{color:var(--bad)}
 .iconbtn:disabled{opacity:.35;pointer-events:none}
 .spacer{flex:1}
-.dock{position:absolute;z-index:1000;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:999px}
-.dock .sep{height:1px;background:var(--glass-border);margin:2px 8px}
+.dock{position:absolute;z-index:1001;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px;padding:8px;border-radius:999px;max-height:calc(100vh - 120px);overflow-y:auto;scrollbar-width:none}
+.dock::-webkit-scrollbar{display:none}
+.dock .sep{height:1px;background:var(--glass-border);margin:2px 8px;flex:none}
+.dock .iconbtn{flex:none}
 .weather{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12.5px}
-.weather .icon{color:var(--accent)}
+.weather .icon{color:var(--muted)}
 .panel{position:absolute;z-index:1000;left:14px;right:14px;bottom:14px;max-width:620px;margin:auto;border-radius:var(--radius);overflow:hidden}
 .panel-head{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
-.panel-head .icon{color:var(--accent)}
+.panel-head .icon{color:var(--muted)}
 #addr{font-weight:600;font-size:14px}
 #coords{color:var(--muted);font-size:11.5px}
 .panel-head .spacer{flex:1}
@@ -63,12 +65,12 @@ select:focus{outline:none}
 .panel.collapsed .chev{transform:rotate(180deg)}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
 .stat{background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius-sm);padding:10px 4px;text-align:center}
-.stat .icon{color:var(--accent);margin-bottom:3px}
+.stat .icon{color:var(--muted);margin-bottom:3px}
 .stat span{display:block;color:var(--muted);font-size:10.5px;margin-top:2px}
 .stat b{font-size:14px}
 .badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .badge{display:flex;align-items:center;gap:5px;background:var(--glass);border:1px solid var(--glass-border);border-radius:999px;padding:5px 10px 5px 8px;font-size:11.5px}
-.badge .icon{width:13px;height:13px;color:var(--accent)}
+.badge .icon{width:13px;height:13px;color:var(--muted)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .row select.boxed{background:var(--glass);border:1px solid var(--glass-border);border-radius:999px;padding:8px 12px;font-size:12.5px;color:var(--text)}
 .rangewrap{display:flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--glass-border);border-radius:999px;padding:6px 12px;flex:1}
@@ -79,14 +81,21 @@ hr.sep{border:none;border-top:1px solid var(--glass-border);margin:10px 0}
 .events{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px}
 .events li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--glass-border)}
 .events li:last-child{border:none}
-.events .icon{color:var(--accent);width:14px;height:14px}
+.events .icon{color:var(--muted);width:14px;height:14px}
 .events .t{color:var(--muted);font-size:11px;margin-left:auto;white-space:nowrap}
 #toast{position:absolute;z-index:2500;top:70px;left:50%;transform:translateX(-50%);color:var(--text);padding:10px 18px;border-radius:999px;font-weight:600;display:none;max-width:90%;gap:8px;align-items:center}
+#adsBanner{position:absolute;z-index:1000;bottom:14px;left:50%;transform:translateX(-50%);display:none;gap:9px;align-items:center;max-width:min(92vw,420px);color:var(--muted);font-size:12.5px}
+#adsBanner .icon{color:var(--muted);flex:none;width:15px;height:15px}
+#adsBanner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #toast.urgent{border-color:var(--bad);color:var(--bad)}
 #login,.modal{position:absolute;z-index:3000;inset:0;background:rgba(5,6,8,.55);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}
 #login .box,.modal .box{width:100%;max-width:380px;border-radius:var(--radius);padding:22px}
 #login h1,.modal h2{margin:0 0 14px;display:flex;align-items:center;gap:8px}
-#login h1 .icon,.modal h2 .icon{color:var(--accent)}
+#login h1 .icon,.modal h2 .icon{color:var(--muted)}
+.authTabs{display:flex;gap:6px;margin-bottom:12px;background:var(--glass);border-radius:var(--radius-sm);padding:4px}
+.authTab{flex:1;background:transparent;border:0;padding:8px 0;border-radius:calc(var(--radius-sm) - 2px);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
+.authTab.sel{background:var(--accent);color:var(--accent-ink)}
+#googleBtnWrap{display:flex;justify-content:center}
 input{width:100%;padding:13px 14px;border-radius:var(--radius-sm);border:1px solid var(--glass-border);background:var(--glass);color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit}
 input:focus,select:focus{outline:1px solid var(--accent)}
 button.full{width:100%;padding:13px;border-radius:var(--radius-sm);border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:14.5px;cursor:pointer}
@@ -136,10 +145,16 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
   <button class="iconbtn bubble" id="gpx" title="Export GPX"></button>
   <button class="iconbtn bubble danger" id="clear" title="Clear history" style="display:none"></button>
   <div class="sep"></div>
+  <button class="iconbtn bubble" id="ai" title="AI insights" style="display:none"></button>
+  <button class="iconbtn bubble" id="ads" title="Promote an ad" style="display:none"></button>
+  <a class="iconbtn bubble" id="adminLink" href="/admin" title="Admin panel" style="display:none"></a>
+  <div class="sep"></div>
   <button class="iconbtn bubble" id="out" title="Log out"></button>
 </div>
 
-<div class="panel glass">
+<div id="adsBanner" class="pill glass" style="display:none"></div>
+
+<div class="panel glass collapsed">
   <div class="panel-head" id="panelToggle" style="cursor:pointer">
     <span class="icon-pin"></span>
     <div>
@@ -182,9 +197,16 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
 
 <div id="login"><div class="box glass">
   <h1><span id="loginIcon"></span>VoltPulse</h1>
-  <div style="color:var(--muted);margin-bottom:10px">Enter your admin password</div>
-  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
-  <button class="full" id="loginBtn">Unlock</button>
+  <div class="authTabs">
+    <button class="authTab sel" id="tabSignin" type="button">Sign in</button>
+    <button class="authTab" id="tabRegister" type="button">Create account</button>
+  </div>
+  <div id="googleBtnWrap" style="display:none;margin:10px 0"></div>
+  <div id="googleSep" style="display:none;text-align:center;color:var(--muted);font-size:12px;margin:4px 0">or</div>
+  <input id="authName" placeholder="Your name" autocomplete="name" style="display:none">
+  <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+  <input id="authPw" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="full" id="authBtn">Sign in</button>
   <div id="err"></div>
 </div></div>
 
@@ -205,6 +227,32 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
     <button class="full ghost" id="copyKeyBtn">Copy key</button>
   </div>
   <button class="full ghost" id="closeManage" style="margin-top:14px">Close</button>
+</div></div>
+
+<div class="modal" id="adsModal"><div class="box glass">
+  <h2><span id="adsIcon"></span>Promote an ad</h2>
+  <small class="hint">&#8358;1,500 gets your ad shown on every VoltPulse dashboard for one week. Submit it, then pay by bank transfer and mark it paid below &mdash; an admin reviews and approves it. Premium accounts post free.</small>
+  <b style="font-size:12.5px;color:var(--muted);display:block;margin-top:10px">NEW AD</b>
+  <input id="adTitle" placeholder="Ad title" style="margin-top:8px">
+  <textarea id="adBody" placeholder="Ad text" rows="3" style="width:100%;padding:13px 14px;border-radius:var(--radius-sm);border:1px solid var(--glass-border);background:var(--glass);color:var(--text);font-size:14px;margin-bottom:10px;font-family:inherit;resize:vertical"></textarea>
+  <input id="adLink" placeholder="Link (optional)">
+  <button class="full" id="submitAdBtn">Submit ad</button>
+  <hr class="sep">
+  <b style="font-size:12.5px;color:var(--muted)">MY ADS</b>
+  <div id="myAdsList" style="margin-top:8px"></div>
+  <button class="full ghost" id="closeAds" style="margin-top:14px">Close</button>
+</div></div>
+
+<div class="modal" id="aiModal"><div class="box glass">
+  <h2><span id="aiIcon"></span>AI insights</h2>
+  <small class="hint">Plain-English daily summary and anomaly alerts, generated from this device's own location history.</small>
+  <div id="aiSummaryBox" class="keybox" style="margin-top:10px">Loading&hellip;</div>
+  <hr class="sep">
+  <b style="font-size:12.5px;color:var(--muted)">ASK ABOUT THIS DEVICE</b>
+  <input id="aiQuestion" placeholder="e.g. Where was this device last night?" style="margin-top:8px">
+  <button class="full" id="aiAskBtn">Ask</button>
+  <div id="aiAnswerBox" style="margin-top:10px;color:var(--muted);font-size:13.5px"></div>
+  <button class="full ghost" id="closeAi" style="margin-top:14px">Close</button>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -236,6 +284,11 @@ $('statTrendIcon').innerHTML = svgIcon('trend');
 $('evIcon').innerHTML = svgIcon('calendar');
 $('loginIcon').innerHTML = svgIcon('bolt');
 $('mgIcon').innerHTML = svgIcon('settings');
+$('ai').innerHTML = svgIcon('sparkle');
+$('ads').innerHTML = svgIcon('megaphone');
+$('adminLink').innerHTML = svgIcon('shield');
+$('adsIcon').innerHTML = svgIcon('megaphone');
+$('aiIcon').innerHTML = svgIcon('sparkle');
 $('newIconPick').innerHTML = DEVICE_ICONS.map(i => `<button type="button" data-icon="${i}">${svgIcon(i)}</button>`).join('');
 let newIconSel = 'smartphone';
 $('newIconPick').querySelectorAll('button').forEach(b => {
@@ -521,29 +574,73 @@ async function selectDevice(id, list) {
   connect();
 }
 
+let me = null;
 async function populateDeviceSelect() {
   const r = await api('/api/devices');
   if (r.status === 401) return showLogin();
   const { devices, role: rl } = await r.json();
   role = rl;
   const admin = role === 'admin';
-  ['share', 'clear', 'geofence', 'manageBtn', 'ring'].forEach(id => $(id).style.display = admin ? 'flex' : 'none');
+  ['share', 'clear', 'geofence', 'manageBtn', 'ring', 'ads', 'ai'].forEach(id => $(id).style.display = admin ? 'flex' : 'none');
   $('deviceChip').style.display = devices.length > 1 ? 'flex' : 'none';
   $('deviceSel').innerHTML = devices.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
   $('deviceSel').onchange = () => selectDevice($('deviceSel').value, devices);
+  if (admin) {
+    const mr = await api('/api/me');
+    if (mr.ok) { me = await mr.json(); $('adminLink').style.display = me.isSiteAdmin ? 'flex' : 'none'; }
+    loadActiveAds();
+  }
   if (!devices.length) { $('addr').textContent = admin ? 'No devices yet — tap the gear icon to add one.' : 'No device assigned to this link.'; return; }
   await selectDevice(devices[0].id, devices);
   if (admin) renderManage(devices);
 }
 
-function showLogin() { $('login').style.display = 'flex'; if (es) es.close(); }
-$('loginBtn').onclick = async () => {
+function showLogin() { $('login').style.display = 'flex'; if (es) es.close(); initGoogle(); }
+let authMode = 'signin';
+function setAuthMode(mode) {
+  authMode = mode;
+  $('tabSignin').classList.toggle('sel', mode === 'signin');
+  $('tabRegister').classList.toggle('sel', mode === 'register');
+  $('authName').style.display = mode === 'register' ? 'block' : 'none';
+  $('authBtn').textContent = mode === 'register' ? 'Create account' : 'Sign in';
   $('err').textContent = '';
-  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
-  if (r.ok) { $('pw').value = ''; $('login').style.display = 'none'; populateDeviceSelect(); }
-  else $('err').textContent = (await r.json()).error || 'Login failed';
+}
+$('tabSignin').onclick = () => setAuthMode('signin');
+$('tabRegister').onclick = () => setAuthMode('register');
+$('authBtn').onclick = async () => {
+  $('err').textContent = '';
+  const path = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+  const payload = { email: $('authEmail').value.trim(), password: $('authPw').value };
+  if (authMode === 'register') payload.name = $('authName').value.trim();
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (r.ok) { $('authPw').value = ''; $('login').style.display = 'none'; populateDeviceSelect(); }
+  else $('err').textContent = (await r.json()).error || 'Something went wrong';
 };
-$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('authPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('authBtn').click(); });
+let googleInited = false;
+async function initGoogle() {
+  if (googleInited) return;
+  const cfg = await (await fetch('/api/config')).json();
+  if (!cfg.googleClientId) return;
+  googleInited = true;
+  $('googleBtnWrap').style.display = 'flex';
+  $('googleSep').style.display = 'block';
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client';
+  s.onload = () => {
+    window.google.accounts.id.initialize({
+      client_id: cfg.googleClientId,
+      callback: async (resp) => {
+        $('err').textContent = '';
+        const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: resp.credential }) });
+        if (r.ok) { $('login').style.display = 'none'; populateDeviceSelect(); }
+        else $('err').textContent = (await r.json()).error || 'Google sign-in failed';
+      },
+    });
+    window.google.accounts.id.renderButton($('googleBtnWrap'), { theme: 'filled_black', size: 'large', width: 320 });
+  };
+  document.head.appendChild(s);
+}
 $('out').onclick = async () => { await fetch('/api/logout'); location.reload(); };
 
 $('gpx').onclick = () => window.open(mk('/api/gpx', { device: currentDevice, from: Date.now() - +$('range').value }), '_blank');
@@ -567,7 +664,7 @@ function renderManage(devices) {
   $('devList').innerHTML = devices.map(d => `
     <div class="dev-row" data-id="${d.id}">
       <input type="color" value="${d.color}" class="devColor">
-      <span class="devIconDisplay" style="color:var(--accent)">${svgIcon(d.icon)}</span>
+      <span class="devIconDisplay" style="color:var(--muted)">${svgIcon(d.icon)}</span>
       <input type="text" class="devName" value="${d.name}" style="flex:1">
       <button class="iconbtn bubble saveDev" title="Save">${svgIcon('check')}</button>
       <button class="iconbtn bubble rotateDev" title="New key">${svgIcon('key')}</button>
@@ -594,6 +691,68 @@ function renderManage(devices) {
 }
 $('manageBtn').onclick = () => { $('manageModal').style.display = 'flex'; $('newKeyBox').style.display = 'none'; };
 $('closeManage').onclick = () => { $('manageModal').style.display = 'none'; };
+
+// ---- ads marketplace panel ----
+async function loadMyAds() {
+  const r = await api('/api/ads/mine');
+  if (!r.ok) return;
+  const { ads } = await r.json();
+  $('myAdsList').innerHTML = ads.length ? ads.map(a => {
+    const statusLabel = a.status === 'approved' ? 'Live' : a.status === 'rejected' ? 'Rejected' : a.payment_claimed ? 'Awaiting review' : 'Awaiting payment';
+    const statusColor = a.status === 'approved' ? 'var(--good)' : a.status === 'rejected' ? 'var(--bad)' : 'var(--warn)';
+    return `<div class="keybox" style="margin-top:8px">
+      <b>${a.title}</b> <span style="color:${statusColor};font-size:12px;font-weight:700">${statusLabel}</span>
+      <div style="color:var(--muted);font-size:12.5px;margin-top:4px">${a.body}</div>
+      ${a.status === 'pending_payment' && !a.payment_claimed ? `<button class="full ghost" data-markpaid="${a.id}" style="margin-top:8px">I've paid &#8358;1,500 &mdash; mark as paid</button>` : ''}
+      ${a.status === 'rejected' && a.reject_reason ? `<div style="color:var(--bad);font-size:12px;margin-top:4px">Reason: ${a.reject_reason}</div>` : ''}
+    </div>`;
+  }).join('') : '<small class="hint">No ads submitted yet.</small>';
+  $('myAdsList').querySelectorAll('[data-markpaid]').forEach(b => b.onclick = async () => {
+    const note = prompt('Optional: paste your transfer reference so the admin can match it', '') || '';
+    await api(`/api/ads/${b.dataset.markpaid}/mark-paid`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });
+    toast('Marked as paid — awaiting admin review', 'check');
+    loadMyAds();
+  });
+}
+async function loadActiveAds() {
+  const r = await fetch('/api/ads/active');
+  if (!r.ok) return;
+  const { ads } = await r.json();
+  if (!ads.length) { $('adsBanner').style.display = 'none'; return; }
+  let i = 0;
+  const show = () => { $('adsBanner').innerHTML = `${svgIcon('megaphone')}<span>${ads[i].title} &mdash; ${ads[i].body}</span>`; i = (i + 1) % ads.length; };
+  show(); $('adsBanner').style.display = 'flex';
+  clearInterval(window.__adsRotate); window.__adsRotate = setInterval(show, 8000);
+}
+$('ads').onclick = () => { $('adsModal').style.display = 'flex'; loadMyAds(); };
+$('closeAds').onclick = () => { $('adsModal').style.display = 'none'; };
+$('submitAdBtn').onclick = async () => {
+  const title = $('adTitle').value.trim(), adBody = $('adBody').value.trim(), link = $('adLink').value.trim();
+  if (!title || !adBody) return toast('Title and body are required', 'x', true);
+  const r = await api('/api/ads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, body: adBody, link }) });
+  if (!r.ok) return toast('Could not submit ad', 'x', true);
+  $('adTitle').value = ''; $('adBody').value = ''; $('adLink').value = '';
+  toast('Ad submitted', 'check');
+  loadMyAds();
+};
+
+// ---- AI insights panel ----
+$('ai').onclick = async () => {
+  $('aiModal').style.display = 'flex';
+  $('aiSummaryBox').textContent = 'Loading…';
+  $('aiAnswerBox').textContent = '';
+  const r = await api('/api/ai/summary', {}, { device: currentDevice });
+  if (r.ok) { const d = await r.json(); $('aiSummaryBox').textContent = d.summary; }
+};
+$('closeAi').onclick = () => { $('aiModal').style.display = 'none'; };
+$('aiAskBtn').onclick = async () => {
+  const question = $('aiQuestion').value.trim();
+  if (!question) return;
+  $('aiAnswerBox').textContent = 'Thinking…';
+  const r = await api('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) }, { device: currentDevice });
+  const d = await r.json();
+  $('aiAnswerBox').textContent = d.ok ? d.answer : d.message;
+};
 $('addDeviceBtn').onclick = async () => {
   const name = $('newName').value.trim() || 'My Device';
   const r = await api('/api/devices/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, icon: newIconSel, color: $('newColor').value, lowBattPct: +$('newLowBatt').value || 15, speedAlertKmh: $('newSpeedAlert').value ? +$('newSpeedAlert').value : null }) });

@@ -55,7 +55,51 @@ db.exec(`
     message TEXT NOT NULL,
     ts INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT,
+    password_hash TEXT,
+    google_sub TEXT UNIQUE,
+    role TEXT NOT NULL DEFAULT 'user',
+    premium INTEGER NOT NULL DEFAULT 0,
+    banned INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS ads (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    link TEXT,
+    status TEXT NOT NULL DEFAULT 'pending_payment',
+    fee_paid INTEGER NOT NULL DEFAULT 0,
+    payment_claimed INTEGER NOT NULL DEFAULT 0,
+    paid_note TEXT,
+    reject_reason TEXT,
+    created_at INTEGER NOT NULL,
+    approved_at INTEGER,
+    expires_at INTEGER
+  );
 `);
+// ---------- migration: devices gain an owner ----------
+{
+  const cols = db.prepare("PRAGMA table_info(devices)").all().map(c => c.name);
+  if (!cols.includes('user_id')) db.exec('ALTER TABLE devices ADD COLUMN user_id TEXT');
+}
+// ---------- password hashing (built-in scrypt, zero deps) ----------
+const hashPassword = pw => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(pw), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+};
+const verifyPassword = (pw, stored) => {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, hash] = stored.split(':');
+  const check = crypto.scryptSync(String(pw), salt, 64).toString('hex');
+  return check.length === hash.length && crypto.timingSafeEqual(Buffer.from(check), Buffer.from(hash));
+};
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@voltpulse.local').toLowerCase();
 
 const q = {
   insertDevice: db.prepare('INSERT INTO devices (id,name,key_hash,color,icon,speed_alert_kmh,low_batt_pct,created_at) VALUES (?,?,?,?,?,?,?,?)'),
@@ -75,6 +119,30 @@ const q = {
   deleteGeofence: db.prepare('DELETE FROM geofences WHERE id=? AND device_id=?'),
   insertEvent: db.prepare('INSERT INTO events (device_id,type,message,ts) VALUES (?,?,?,?)'),
   listEvents: db.prepare('SELECT * FROM events WHERE device_id=? ORDER BY ts DESC LIMIT ?'),
+  listDevicesByUser: db.prepare('SELECT id,name,color,icon,speed_alert_kmh,low_batt_pct,created_at FROM devices WHERE user_id=? ORDER BY created_at ASC'),
+  insertDeviceOwned: db.prepare('INSERT INTO devices (id,name,key_hash,color,icon,speed_alert_kmh,low_batt_pct,created_at,user_id) VALUES (?,?,?,?,?,?,?,?,?)'),
+
+  getUserByEmail: db.prepare('SELECT * FROM users WHERE email=?'),
+  getUserByGoogleSub: db.prepare('SELECT * FROM users WHERE google_sub=?'),
+  getUserById: db.prepare('SELECT * FROM users WHERE id=?'),
+  insertUser: db.prepare('INSERT INTO users (id,email,name,password_hash,google_sub,role,premium,banned,created_at) VALUES (?,?,?,?,?,?,?,?,?)'),
+  listUsersWithDeviceCount: db.prepare(`
+    SELECT u.id,u.email,u.name,u.role,u.premium,u.banned,u.created_at,
+      (SELECT COUNT(*) FROM devices d WHERE d.user_id=u.id) AS device_count
+    FROM users u ORDER BY u.created_at ASC`),
+  setUserPremium: db.prepare('UPDATE users SET premium=? WHERE id=?'),
+  setUserBanned: db.prepare('UPDATE users SET banned=? WHERE id=?'),
+
+  insertAd: db.prepare('INSERT INTO ads (id,user_id,title,body,link,status,fee_paid,created_at,approved_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)'),
+  getAd: db.prepare('SELECT * FROM ads WHERE id=?'),
+  listAdsByUser: db.prepare('SELECT * FROM ads WHERE user_id=? ORDER BY created_at DESC'),
+  listActiveAds: db.prepare("SELECT id,title,body,link,expires_at FROM ads WHERE status='approved' AND expires_at > ? ORDER BY approved_at DESC LIMIT 20"),
+  listPendingAds: db.prepare(`
+    SELECT ads.*, users.email AS user_email FROM ads JOIN users ON users.id = ads.user_id
+    WHERE ads.payment_claimed=1 AND ads.status='pending_payment' ORDER BY ads.created_at ASC`),
+  markAdPaid: db.prepare('UPDATE ads SET payment_claimed=1, paid_note=? WHERE id=?'),
+  approveAd: db.prepare('UPDATE ads SET status=?, approved_at=?, expires_at=? WHERE id=?'),
+  rejectAd: db.prepare('UPDATE ads SET status=?, reject_reason=? WHERE id=?'),
 };
 
 // ---------- crypto helpers ----------
@@ -102,6 +170,18 @@ const verify = tok => {
 const newId = () => crypto.randomBytes(9).toString('base64url');
 const newKey = () => 'vp_' + crypto.randomBytes(20).toString('base64url');
 
+// ---------- bootstrap a site-admin account from ADMIN_PASSWORD so existing access keeps working ----------
+{
+  const existing = q.getUserByEmail.get(ADMIN_EMAIL);
+  if (!existing) {
+    const id = newId();
+    q.insertUser.run(id, ADMIN_EMAIL, 'Admin', hashPassword(ADMIN_PASSWORD), null, 'admin', 1, 0, Date.now());
+    db.prepare('UPDATE devices SET user_id=? WHERE user_id IS NULL').run(id);
+  } else if (existing.role !== 'admin') {
+    db.prepare('UPDATE users SET role=? WHERE id=?').run('admin', existing.id);
+  }
+}
+
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(x => x[0]));
 const sessionOf = (req, url) => verify(cookies(req).vp) || verify(url.searchParams.get('t'));
 const json = (res, code, obj) => {
@@ -125,10 +205,10 @@ const ipOf = req => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() 
 const rowToPoint = r => ({ lat: r.lat, lng: r.lng, ts: r.ts, acc: r.acc, spd: r.spd, hdg: r.hdg, alt: r.alt, batt: r.batt, chg: r.chg == null ? null : !!r.chg });
 
 // ---------- SSE ----------
-const clients = new Map(); // deviceId -> Set(res); '*' key = admin listening to all
-function broadcast(deviceId, event, data) {
+const clients = new Map(); // deviceId -> Set(res); a userId key = that account listening to all of their devices
+function broadcast(deviceId, event, data, ownerId) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const key of [deviceId, '*']) {
+  for (const key of ownerId ? [deviceId, ownerId] : [deviceId]) {
     const set = clients.get(key);
     if (set) for (const c of set) c.write(msg);
   }
@@ -149,7 +229,7 @@ setInterval(() => {
 // ---------- geofence state (in-memory, resets on restart) ----------
 const geoState = new Map(); // `${deviceId}:${geofenceId}` -> boolean inside
 
-function checkGeofences(deviceId, p) {
+function checkGeofences(deviceId, p, dev) {
   const fences = q.listGeofences.all(deviceId);
   for (const f of fences) {
     const inside = dist({ lat: f.lat, lng: f.lng }, p) <= f.radius;
@@ -158,7 +238,7 @@ function checkGeofences(deviceId, p) {
     if (was !== undefined && was !== inside) {
       const msg = `${inside ? 'Entered' : 'Left'} "${f.name}"`;
       q.insertEvent.run(deviceId, inside ? 'enter' : 'exit', msg, p.ts);
-      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts });
+      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts }, dev.user_id);
     }
     geoState.set(key, inside);
   }
@@ -174,7 +254,7 @@ function checkAlerts(deviceId, p, dev) {
     if (was !== undefined && was === false && below) {
       const msg = `Low battery: ${p.batt}%`;
       q.insertEvent.run(deviceId, 'battery', msg, p.ts);
-      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts });
+      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts }, dev.user_id);
     }
     battState.set(deviceId, below);
   }
@@ -184,7 +264,7 @@ function checkAlerts(deviceId, p, dev) {
     if (kmh > dev.speed_alert_kmh && p.ts - last > 120000) {
       const msg = `Speed alert: ${Math.round(kmh)} km/h`;
       q.insertEvent.run(deviceId, 'speed', msg, p.ts);
-      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts });
+      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts }, dev.user_id);
       lastSpeedAlert.set(deviceId, p.ts);
     }
   }
@@ -203,6 +283,34 @@ function clean(p) {
   return { lat, lng, ts, acc: n(p.acc), spd: n(p.spd), hdg: n(p.hdg), alt: n(p.alt), batt: n(p.batt), chg: p.chg === true ? 1 : p.chg === false ? 0 : null };
 }
 const lastStoredByDevice = new Map();
+// ---------- lightweight AI: rule-based anomaly detection (in-memory, best-effort, resets on restart) ----------
+const hourHistogram = new Map(); // deviceId -> [24 counts]
+const totalPointsSeen = new Map(); // deviceId -> count
+function checkAnomaly(deviceId, p, prev, dev) {
+  const hour = new Date(p.ts).getHours();
+  let hist = hourHistogram.get(deviceId);
+  if (!hist) { hist = new Array(24).fill(0); hourHistogram.set(deviceId, hist); }
+  const total = totalPointsSeen.get(deviceId) || 0;
+
+  if (prev) {
+    const dtSec = Math.max(1, (p.ts - prev.ts) / 1000);
+    const metersMoved = dist(prev, p);
+    const impliedKmh = (metersMoved / dtSec) * 3.6;
+    if (impliedKmh > 400 && metersMoved > 500) {
+      const msg = `Unusual jump detected (~${Math.round(impliedKmh)} km/h implied between fixes)`;
+      q.insertEvent.run(deviceId, 'anomaly', msg, p.ts);
+      broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts }, dev.user_id);
+    }
+  }
+  const moving = prev ? dist(prev, p) > 50 : false;
+  if (moving && total > 300 && hist[hour] === 0) {
+    const msg = `Unusual activity at ${String(hour).padStart(2, '0')}:00 — this device has never moved at this hour before`;
+    q.insertEvent.run(deviceId, 'anomaly', msg, p.ts);
+    broadcast(deviceId, 'alert', { deviceId, message: msg, ts: p.ts }, dev.user_id);
+  }
+  hist[hour]++;
+  totalPointsSeen.set(deviceId, total + 1);
+}
 function ingest(dev, list) {
   const deviceId = dev.id;
   const items = list.map(clean).filter(Boolean).sort((a, b) => a.ts - b.ts);
@@ -214,10 +322,11 @@ function ingest(dev, list) {
       q.insertPoint.run(deviceId, p.lat, p.lng, p.ts, p.acc, p.spd, p.hdg, p.alt, p.batt, p.chg);
       if (!prev || p.ts >= prev.ts) lastStoredByDevice.set(deviceId, p);
       n++;
-      checkGeofences(deviceId, p);
+      checkGeofences(deviceId, p, dev);
       checkAlerts(deviceId, p, dev);
+      checkAnomaly(deviceId, p, prev, dev);
     }
-    broadcast(deviceId, 'point', { deviceId, ...p, chg: p.chg == null ? null : !!p.chg });
+    broadcast(deviceId, 'point', { deviceId, ...p, chg: p.chg == null ? null : !!p.chg }, dev.user_id);
   }
   return n;
 }
@@ -257,6 +366,80 @@ function computeStats(deviceId, from, to) {
   return { distanceKm: +km.toFixed(2), maxSpeedKmh: +(maxSpeed * 3.6).toFixed(1), activeDays: days.size, points: pts.length, badges };
 }
 
+// ---------- AI: rule-based plain-English daily summary (no API key needed) ----------
+function aiDailySummary(deviceId, dayStr) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(dayStr || '') ? dayStr : new Date().toISOString().slice(0, 10);
+  const from = new Date(day + 'T00:00:00Z').getTime();
+  const to = from + 86400000;
+  const pts = q.allPointsRange.all(deviceId, from, to);
+  if (pts.length < 2) return { day, summary: pts.length ? 'Only one location fix was logged this day — not enough data for a summary.' : 'No location data was logged on this day.', stats: null };
+
+  let distance = 0, maxSpeed = 0;
+  for (let i = 1; i < pts.length; i++) { distance += dist(pts[i - 1], pts[i]); if (pts[i].spd) maxSpeed = Math.max(maxSpeed, pts[i].spd); }
+  const km = distance / 1000;
+
+  // simple dwell-cluster detection: bucket points to a ~100m grid, find the bucket with the most time coverage
+  const bucketOf = p => `${Math.round(p.lat * 1000)}:${Math.round(p.lng * 1000)}`;
+  const dwell = new Map();
+  for (let i = 0; i < pts.length - 1; i++) {
+    const b = bucketOf(pts[i]);
+    dwell.set(b, (dwell.get(b) || 0) + (pts[i + 1].ts - pts[i].ts));
+  }
+  let topBucket = null, topMs = 0;
+  for (const [b, ms] of dwell) if (ms > topMs) { topMs = ms; topBucket = b; }
+  const dwellHours = topMs / 3600000;
+
+  const startT = new Date(pts[0].ts).toISOString().slice(11, 16);
+  const endT = new Date(pts[pts.length - 1].ts).toISOString().slice(11, 16);
+  const battStart = pts[0].batt, battEnd = pts[pts.length - 1].batt;
+  const battDrop = (battStart != null && battEnd != null) ? battStart - battEnd : null;
+
+  const parts = [];
+  parts.push(km >= 0.1
+    ? `Moved about ${km.toFixed(1)} km between ${startT} and ${endT} UTC.`
+    : `Stayed essentially in one place between ${startT} and ${endT} UTC.`);
+  if (maxSpeed * 3.6 >= 15) parts.push(`Reached a top speed of ${Math.round(maxSpeed * 3.6)} km/h.`);
+  if (topBucket && dwellHours >= 1) parts.push(`Spent roughly ${dwellHours.toFixed(1)}h at one main spot.`);
+  if (battDrop != null && battDrop > 0) parts.push(`Battery dropped ${battDrop}% over the day.`);
+
+  return { day, summary: parts.join(' '), stats: { distanceKm: +km.toFixed(2), maxSpeedKmh: +(maxSpeed * 3.6).toFixed(1), dwellHours: +dwellHours.toFixed(1), points: pts.length, battDrop } };
+}
+
+// ---------- AI: optional LLM chat (needs ANTHROPIC_API_KEY set on the server) ----------
+async function aiChat(deviceId, question) {
+  if (!question) return { ok: false, message: 'Ask a question about this device’s recent activity.' };
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return { ok: false, message: 'AI chat isn’t configured yet — add an ANTHROPIC_API_KEY environment variable in Render to turn this on.' };
+
+  const since = Date.now() - 7 * 86400000;
+  const pts = q.allPointsRange.all(deviceId, since, Date.now() + 1).slice(-500);
+  const events = q.listEvents.all(deviceId, 20);
+  const stats = computeStats(deviceId, since, Date.now() + 1);
+  const context = {
+    statsLast7Days: stats,
+    recentEvents: events.map(e => ({ type: e.type, message: e.message, at: new Date(e.ts).toISOString() })),
+    recentFixes: pts.slice(-50).map(p => ({ lat: +p.lat.toFixed(4), lng: +p.lng.toFixed(4), at: new Date(p.ts).toISOString(), speedKmh: p.spd != null ? +(p.spd * 3.6).toFixed(1) : null, battery: p.batt })),
+  };
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5',
+        max_tokens: 400,
+        system: 'You are VoltPulse’s on-device location assistant. Answer the question ONLY using the JSON location data provided below — never invent places, times or events that are not in it. If the data does not contain the answer, say so plainly. Keep answers short and conversational.\n\nDATA:\n' + JSON.stringify(context),
+        messages: [{ role: 'user', content: question }],
+      }),
+    });
+    if (!r.ok) return { ok: false, message: `AI chat request failed (HTTP ${r.status}).` };
+    const data = await r.json();
+    const text = (data.content || []).map(c => c.text || '').join('').trim();
+    return { ok: true, answer: text || 'No answer was returned.' };
+  } catch (e) {
+    return { ok: false, message: 'AI chat request failed: ' + e.message };
+  }
+}
+
 // ---------- static ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.css': 'text/css' };
 function serveStatic(res, file) {
@@ -277,6 +460,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
 
     if (p === '/health') return json(res, 200, { ok: true });
+    if (p === '/api/config') return json(res, 200, { googleClientId: process.env.GOOGLE_CLIENT_ID || null });
 
     // ---- tracker ingest (device pushes its own location) ----
     if (p === '/api/ping' && req.method === 'POST') {
@@ -292,7 +476,7 @@ const server = http.createServer(async (req, res) => {
       if (b.sos === true) {
         const ts = Date.now();
         q.insertEvent.run(dev.id, 'sos', 'SOS triggered from the tracker', ts);
-        broadcast(dev.id, 'alert', { deviceId: dev.id, message: 'SOS triggered', ts, urgent: true });
+        broadcast(dev.id, 'alert', { deviceId: dev.id, message: 'SOS triggered', ts, urgent: true }, dev.user_id);
       }
       return json(res, 200, { ok: true, n, device: dev.name });
     }
@@ -337,13 +521,67 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200); return res.end('OK');
     }
 
+    // ---- accounts: register / login / Google sign-in ----
+    if (p === '/api/auth/register' && req.method === 'POST') {
+      const ip = ipOf(req);
+      if (limited(ip)) return json(res, 429, { error: 'Too many attempts. Try again in 10 minutes.' });
+      const b = await body(req);
+      const email = (b.email || '').toString().trim().toLowerCase();
+      const pw = (b.password || '').toString();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { error: 'Enter a valid email' });
+      if (pw.length < 8) return json(res, 400, { error: 'Password must be at least 8 characters' });
+      if (q.getUserByEmail.get(email)) return json(res, 409, { error: 'An account with that email already exists' });
+      const id = newId();
+      q.insertUser.run(id, email, (b.name || '').toString().slice(0, 60) || null, hashPassword(pw), null, 'user', 0, 0, Date.now());
+      const tok = sign({ role: 'user', userId: id, exp: Date.now() + 30 * 86400000 });
+      res.setHeader('Set-Cookie', `vp=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${isHttps(req) ? '; Secure' : ''}`);
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/auth/login' && req.method === 'POST') {
+      const ip = ipOf(req);
+      if (limited(ip)) return json(res, 429, { error: 'Too many attempts. Try again in 10 minutes.' });
+      const b = await body(req);
+      const email = (b.email || '').toString().trim().toLowerCase();
+      const u = q.getUserByEmail.get(email);
+      if (!u || !verifyPassword(b.password || '', u.password_hash)) return json(res, 401, { error: 'Wrong email or password' });
+      if (u.banned) return json(res, 403, { error: 'This account has been suspended.' });
+      const tok = sign({ role: 'user', userId: u.id, exp: Date.now() + 30 * 86400000 });
+      res.setHeader('Set-Cookie', `vp=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${isHttps(req) ? '; Secure' : ''}`);
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/auth/google' && req.method === 'POST') {
+      const clientId = process.env.GOOGLE_CLIENT_ID;
+      if (!clientId) return json(res, 501, { error: 'Google sign-in is not configured on this server yet.' });
+      const b = await body(req);
+      let info;
+      try {
+        const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(b.idToken || '')}`);
+        if (!r.ok) throw new Error('bad token');
+        info = await r.json();
+      } catch { return json(res, 401, { error: 'Could not verify Google sign-in' }); }
+      if (info.aud !== clientId) return json(res, 401, { error: 'Google sign-in was issued for a different app' });
+      const sub = info.sub, email = (info.email || '').toLowerCase();
+      let u = q.getUserByGoogleSub.get(sub) || (email && q.getUserByEmail.get(email));
+      if (!u) {
+        const id = newId();
+        q.insertUser.run(id, email || `${sub}@google.local`, info.name || null, null, sub, 'user', 0, 0, Date.now());
+        u = q.getUserById.get(id);
+      } else if (!u.google_sub) {
+        db.prepare('UPDATE users SET google_sub=? WHERE id=?').run(sub, u.id);
+      }
+      if (u.banned) return json(res, 403, { error: 'This account has been suspended.' });
+      const tok = sign({ role: 'user', userId: u.id, exp: Date.now() + 30 * 86400000 });
+      res.setHeader('Set-Cookie', `vp=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${isHttps(req) ? '; Secure' : ''}`);
+      return json(res, 200, { ok: true });
+    }
+    // deprecated: logs into the bootstrap site-admin account directly with ADMIN_PASSWORD
     if (p === '/api/login' && req.method === 'POST') {
       const ip = ipOf(req);
       if (limited(ip)) return json(res, 429, { error: 'Too many attempts. Try again in 10 minutes.' });
       const b = await body(req);
       if (!safeEq(b.password || '', ADMIN_PASSWORD)) return json(res, 401, { error: 'Wrong password' });
-      const exp = Date.now() + 30 * 86400000;
-      const tok = sign({ role: 'admin', exp });
+      const admin = q.getUserByEmail.get(ADMIN_EMAIL);
+      const tok = sign({ role: 'user', userId: admin.id, exp: Date.now() + 30 * 86400000 });
       res.setHeader('Set-Cookie', `vp=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${isHttps(req) ? '; Secure' : ''}`);
       return json(res, 200, { ok: true });
     }
@@ -351,19 +589,31 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Set-Cookie', 'vp=; HttpOnly; Path=/; Max-Age=0');
       return json(res, 200, { ok: true });
     }
+    if (p === '/api/ads/active' && req.method === 'GET') {
+      return json(res, 200, { ads: q.listActiveAds.all(Date.now()) });
+    }
 
-    // ---- everything below requires a session (admin or device-scoped share) ----
+    // ---- everything below requires a session (an account, or a device-scoped share link) ----
     if (p.startsWith('/api/')) {
       const sess = sessionOf(req, url);
       if (!sess) return json(res, 401, { error: 'unauthorized' });
-      const isAdmin = sess.role === 'admin';
+      const isOwner = sess.role === 'user';
+      const me = isOwner ? q.getUserById.get(sess.userId) : null;
+      if (isOwner && (!me || me.banned)) return json(res, 403, { error: 'This account has been suspended.' });
+      const isSiteAdmin = !!(me && me.role === 'admin');
       const scopedDevice = sess.role === 'share' ? sess.deviceId : null;
 
+      if (p === '/api/me' && req.method === 'GET') {
+        if (!isOwner) return json(res, 200, { role: 'share' });
+        return json(res, 200, { email: me.email, name: me.name, premium: !!me.premium, isSiteAdmin, role: 'user' });
+      }
+
       const deviceParam = url.searchParams.get('device');
-      const effectiveDevice = isAdmin ? deviceParam : scopedDevice;
+      const effectiveDevice = isOwner ? deviceParam : scopedDevice;
+      const ownsDevice = d => !!d && isOwner && d.user_id === sess.userId;
 
       if (p === '/api/devices' && req.method === 'GET') {
-        if (isAdmin) return json(res, 200, { devices: q.listDevices.all(), role: 'admin' });
+        if (isOwner) return json(res, 200, { devices: q.listDevicesByUser.all(sess.userId), role: 'admin' });
         const d = q.getDevice.get(scopedDevice);
         return json(res, 200, { devices: d ? [{ id: d.id, name: d.name, color: d.color, icon: d.icon }] : [], role: 'share' });
       }
@@ -371,7 +621,7 @@ const server = http.createServer(async (req, res) => {
       const ICON_IDS = ['smartphone', 'truck', 'bike', 'watch', 'key', 'briefcase'];
 
       if (p === '/api/devices/add' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        if (!isOwner) return json(res, 403, { error: 'sign in required' });
         const b = await body(req);
         const name = (b.name || 'My Device').toString().slice(0, 40);
         const color = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#ffd400';
@@ -379,15 +629,14 @@ const server = http.createServer(async (req, res) => {
         const speedAlertKmh = b.speedAlertKmh ? Math.max(5, +b.speedAlertKmh) : null;
         const lowBattPct = b.lowBattPct != null ? Math.max(0, Math.min(100, +b.lowBattPct)) : 15;
         const id = newId(), key = newKey();
-        q.insertDevice.run(id, name, sha256(key), color, icon, speedAlertKmh, lowBattPct, Date.now());
+        q.insertDeviceOwned.run(id, name, sha256(key), color, icon, speedAlertKmh, lowBattPct, Date.now(), sess.userId);
         return json(res, 200, { id, name, color, icon, key });
       }
 
       if (p === '/api/devices/update' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
         const b = await body(req);
         const d = q.getDevice.get(b.id);
-        if (!d) return json(res, 404, { error: 'not found' });
+        if (!ownsDevice(d)) return json(res, 403, { error: 'forbidden' });
         const name = (b.name || d.name).toString().slice(0, 40);
         const color = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : d.color;
         const icon = ICON_IDS.includes(b.icon) ? b.icon : d.icon;
@@ -398,31 +647,107 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (p === '/api/ring' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        if (!ownsDevice(q.getDevice.get(effectiveDevice))) return json(res, 403, { error: 'forbidden' });
         const delivered = sendRing(effectiveDevice);
         return json(res, 200, { ok: true, delivered });
       }
 
       if (p === '/api/devices/rotate-key' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
         const b = await body(req);
         const d = q.getDevice.get(b.id);
-        if (!d) return json(res, 404, { error: 'not found' });
+        if (!ownsDevice(d)) return json(res, 403, { error: 'forbidden' });
         const key = newKey();
         db.prepare('UPDATE devices SET key_hash=? WHERE id=?').run(sha256(key), b.id);
         return json(res, 200, { key });
       }
 
       if (p === '/api/devices/delete' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
         const b = await body(req);
+        if (!ownsDevice(q.getDevice.get(b.id))) return json(res, 403, { error: 'forbidden' });
         q.deletePointsFor.run(b.id); q.deleteGeofencesFor.run(b.id); q.deleteDevice.run(b.id);
         lastStoredByDevice.delete(b.id);
         return json(res, 200, { ok: true });
       }
 
+      // ---- ads marketplace ----
+      if (p === '/api/ads/mine' && req.method === 'GET') {
+        if (!isOwner) return json(res, 403, { error: 'sign in required' });
+        return json(res, 200, { ads: q.listAdsByUser.all(sess.userId) });
+      }
+      if (p === '/api/ads' && req.method === 'POST') {
+        if (!isOwner) return json(res, 403, { error: 'sign in required' });
+        const b = await body(req);
+        const title = (b.title || '').toString().trim().slice(0, 80);
+        const adBody = (b.body || '').toString().trim().slice(0, 500);
+        const link = (b.link || '').toString().trim().slice(0, 300) || null;
+        if (!title || !adBody) return json(res, 400, { error: 'title and body required' });
+        const id = newId(), now = Date.now();
+        if (me.premium) {
+          q.insertAd.run(id, sess.userId, title, adBody, link, 'approved', 1, now, now, now + 7 * 86400000);
+        } else {
+          q.insertAd.run(id, sess.userId, title, adBody, link, 'pending_payment', 0, now, null, null);
+        }
+        return json(res, 200, { id, status: me.premium ? 'approved' : 'pending_payment' });
+      }
+      if (p.match(/^\/api\/ads\/[^/]+\/mark-paid$/) && req.method === 'POST') {
+        if (!isOwner) return json(res, 403, { error: 'sign in required' });
+        const id = p.split('/')[3];
+        const ad = q.getAd.get(id);
+        if (!ad || ad.user_id !== sess.userId) return json(res, 404, { error: 'not found' });
+        const b = await body(req);
+        q.markAdPaid.run((b.note || '').toString().slice(0, 200), id);
+        return json(res, 200, { ok: true });
+      }
+
+      // ---- AI: rule-based summary + anomaly feed + optional LLM chat ----
+      if (p === '/api/ai/summary' && req.method === 'GET') {
+        if (!ownsDevice(q.getDevice.get(effectiveDevice))) return json(res, 403, { error: 'forbidden' });
+        return json(res, 200, aiDailySummary(effectiveDevice, url.searchParams.get('day')));
+      }
+      if (p === '/api/ai/chat' && req.method === 'POST') {
+        if (!ownsDevice(q.getDevice.get(effectiveDevice))) return json(res, 403, { error: 'forbidden' });
+        const b = await body(req);
+        const answer = await aiChat(effectiveDevice, (b.question || '').toString().slice(0, 500));
+        return json(res, 200, answer);
+      }
+
+      // ---- site admin: account + ads moderation (no location data) ----
+      if (p === '/api/admin/accounts' && req.method === 'GET') {
+        if (!isSiteAdmin) return json(res, 403, { error: 'admin only' });
+        return json(res, 200, { accounts: q.listUsersWithDeviceCount.all() });
+      }
+      if (p.match(/^\/api\/admin\/accounts\/[^/]+\/premium$/) && req.method === 'POST') {
+        if (!isSiteAdmin) return json(res, 403, { error: 'admin only' });
+        const b = await body(req);
+        q.setUserPremium.run(b.premium ? 1 : 0, p.split('/')[4]);
+        return json(res, 200, { ok: true });
+      }
+      if (p.match(/^\/api\/admin\/accounts\/[^/]+\/ban$/) && req.method === 'POST') {
+        if (!isSiteAdmin) return json(res, 403, { error: 'admin only' });
+        const b = await body(req);
+        q.setUserBanned.run(b.banned ? 1 : 0, p.split('/')[4]);
+        return json(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/ads' && req.method === 'GET') {
+        if (!isSiteAdmin) return json(res, 403, { error: 'admin only' });
+        return json(res, 200, { ads: q.listPendingAds.all() });
+      }
+      if (p.match(/^\/api\/admin\/ads\/[^/]+\/approve$/) && req.method === 'POST') {
+        if (!isSiteAdmin) return json(res, 403, { error: 'admin only' });
+        const now = Date.now();
+        q.approveAd.run('approved', now, now + 7 * 86400000, p.split('/')[4]);
+        return json(res, 200, { ok: true });
+      }
+      if (p.match(/^\/api\/admin\/ads\/[^/]+\/reject$/) && req.method === 'POST') {
+        if (!isSiteAdmin) return json(res, 403, { error: 'admin only' });
+        const b = await body(req);
+        q.rejectAd.run('rejected', (b.reason || '').toString().slice(0, 200), p.split('/')[4]);
+        return json(res, 200, { ok: true });
+      }
+
       if (!effectiveDevice) return json(res, 400, { error: 'device required' });
-      if (!isAdmin && scopedDevice !== effectiveDevice) return json(res, 403, { error: 'forbidden' });
+      if (!isOwner && scopedDevice !== effectiveDevice) return json(res, 403, { error: 'forbidden' });
+      if (isOwner && !ownsDevice(q.getDevice.get(effectiveDevice))) return json(res, 403, { error: 'forbidden' });
 
       if (p === '/api/last') {
         const row = q.lastPoint.get(effectiveDevice);
@@ -459,14 +784,14 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { geofences: q.listGeofences.all(effectiveDevice) });
       }
       if (p === '/api/geofences' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
         const b = await body(req);
         const id = newId();
         q.insertGeofence.run(id, effectiveDevice, (b.name || 'Zone').slice(0, 40), +b.lat, +b.lng, Math.max(20, +b.radius || 100), Date.now());
         return json(res, 200, { ok: true, id });
       }
       if (p === '/api/geofences' && req.method === 'DELETE') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
         const b = await body(req);
         q.deleteGeofence.run(b.id, effectiveDevice);
         return json(res, 200, { ok: true });
@@ -476,7 +801,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
         const last = q.lastPoint.get(effectiveDevice);
         res.write(`event: hello\ndata: ${JSON.stringify({ last: last ? rowToPoint(last) : null })}\n\n`);
-        const key = isAdmin && !deviceParam ? '*' : effectiveDevice;
+        const key = isOwner && !deviceParam ? sess.userId : effectiveDevice;
         if (!clients.has(key)) clients.set(key, new Set());
         clients.get(key).add(res);
         req.on('close', () => clients.get(key)?.delete(res));
@@ -484,7 +809,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (p === '/api/share' && req.method === 'POST') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
         const b = await body(req);
         const hours = Math.min(Math.max(+b.hours || 24, 1), 24 * 30);
         const tok = sign({ role: 'share', deviceId: effectiveDevice, exp: Date.now() + hours * 3600000 });
@@ -493,7 +818,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (p === '/api/history' && req.method === 'DELETE') {
-        if (!isAdmin) return json(res, 403, { error: 'admin only' });
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
         q.clearHistory.run(effectiveDevice);
         lastStoredByDevice.delete(effectiveDevice);
         return json(res, 200, { ok: true });
@@ -503,7 +828,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- static (clean routes) ----
-    if (p === '/' || p === '/index.html' || p === '/admin') return serveStatic(res, 'index.html');
+    if (p === '/' || p === '/index.html') return serveStatic(res, 'index.html');
+    if (p === '/admin' || p === '/admin.html') return serveStatic(res, 'admin.html');
     if (p === '/track' || p === '/track.html') return serveStatic(res, 'track.html');
     if (['/manifest.webmanifest', '/sw.js', '/icon.svg', '/icons.js'].includes(p)) return serveStatic(res, p.slice(1));
     res.writeHead(404); res.end('Not found');

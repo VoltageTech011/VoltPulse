@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VoltPulse Admin</title>
+<meta name="theme-color" content="#07080a">
+<link rel="icon" href="/icon.svg">
+<style>
+:root{
+  --bg:#07080a; --bg2:#0d0f13;
+  --glass:rgba(255,255,255,.06); --glass-strong:rgba(255,255,255,.1); --glass-border:rgba(255,255,255,.12);
+  --text:#f2f3f6; --muted:#9aa2ad;
+  --accent:#8b5cf6; --accent-ink:#fff;
+  --good:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --blur:20px; --radius:20px; --radius-sm:14px;
+}
+:root[data-theme="light"]{
+  --bg:#eef0f4; --bg2:#e4e7ee;
+  --glass:rgba(255,255,255,.55); --glass-strong:rgba(255,255,255,.75); --glass-border:rgba(20,20,30,.08);
+  --text:#15161b; --muted:#5b616c;
+  --accent:#6d28d9; --accent-ink:#fff;
+  --good:#0f9d63; --warn:#b4700a; --bad:#d8392a;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0;background:radial-gradient(circle at 20% 0%, var(--bg2), var(--bg));color:var(--text);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.glass{background:var(--glass);backdrop-filter:blur(var(--blur)) saturate(140%);-webkit-backdrop-filter:blur(var(--blur)) saturate(140%);border:1px solid var(--glass-border);box-shadow:0 8px 32px rgba(0,0,0,.25)}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.brand{font-weight:700;display:flex;align-items:center;gap:7px;font-size:17px}
+.brand .icon{color:var(--muted);width:19px;height:19px}
+.spacer{flex:1}
+.iconbtn{width:38px;height:38px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:1px solid var(--glass-border);background:var(--glass);color:var(--text);cursor:pointer}
+.card{border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+.card h2 .icon{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--glass-border)}
+.row:last-child{border-bottom:0}
+.row .main{flex:1;min-width:0}
+.row b{display:block;font-size:13.5px}
+.row small{color:var(--muted);font-size:12px}
+.badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--glass-strong);white-space:nowrap}
+.badge.good{color:var(--good)}
+.badge.bad{color:var(--bad)}
+button{font:inherit}
+.btn{border:1px solid var(--glass-border);background:var(--glass-strong);color:var(--text);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn.danger{color:var(--bad)}
+.btn.good{color:var(--good)}
+input,textarea{width:100%;padding:12px 13px;border-radius:var(--radius-sm);border:1px solid var(--glass-border);background:var(--glass);color:var(--text);font-size:14px;margin-bottom:10px}
+.full{width:100%;padding:13px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
+#err{color:var(--bad);font-size:13px;min-height:18px}
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,6,8,.6)}
+#login .box{width:100%;max-width:360px;border-radius:var(--radius);padding:22px}
+small.hint{color:var(--muted);font-size:12.5px;display:block;margin-bottom:10px}
+#gate{display:none;color:var(--muted);text-align:center;padding:60px 20px}
+</style></head>
+<body>
+
+<div id="login"><div class="box glass">
+  <h1 style="margin:0 0 14px;display:flex;align-items:center;gap:8px"><span id="loginIcon"></span>VoltPulse Admin</h1>
+  <small class="hint">Staff sign-in. This is for account and ad moderation only &mdash; your own devices live on the main dashboard.</small>
+  <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+  <input id="authPw" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="full" id="authBtn">Sign in</button>
+  <div id="err"></div>
+</div></div>
+
+<div id="gate"><div id="gateIcon"></div><p id="gateMsg">You don't have admin access on this account.</p></div>
+
+<div class="wrap" id="app" style="display:none">
+  <div class="top">
+    <div class="brand"><span id="brandIcon"></span>VoltPulse &mdash; Admin</div>
+    <div class="spacer"></div>
+    <a class="iconbtn" href="/" title="Back to dashboard"><span id="backIcon"></span></a>
+    <button class="iconbtn" id="out" title="Log out"><span id="outIcon"></span></button>
+  </div>
+
+  <div class="card glass">
+    <h2><span id="accountsIcon"></span>Accounts</h2>
+    <small class="hint">Device counts only &mdash; location history for other accounts is never shown here.</small>
+    <div id="accountsList"></div>
+  </div>
+
+  <div class="card glass">
+    <h2><span id="adsIcon"></span>Ads awaiting review</h2>
+    <small class="hint">Shows ads the submitter has marked as paid. Confirm the bank transfer yourself, then approve or reject.</small>
+    <div id="adsList"></div>
+  </div>
+</div>
+
+<script src="/icons.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+$('loginIcon').innerHTML = svgIcon('bolt');
+$('brandIcon').innerHTML = svgIcon('shield');
+$('backIcon').innerHTML = svgIcon('navarrow');
+$('outIcon').innerHTML = svgIcon('logout');
+$('accountsIcon').innerHTML = svgIcon('key');
+$('adsIcon').innerHTML = svgIcon('megaphone');
+$('gateIcon').innerHTML = svgIcon('shield');
+
+$('authBtn').onclick = async () => {
+  $('err').textContent = '';
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('authEmail').value.trim(), password: $('authPw').value }) });
+  if (r.ok) { $('login').style.display = 'none'; boot(); }
+  else $('err').textContent = (await r.json()).error || 'Sign-in failed';
+};
+$('authPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('authBtn').click(); });
+$('out').onclick = async () => { await fetch('/api/logout'); location.reload(); };
+
+function fmtDate(ts) { return new Date(ts).toLocaleDateString(); }
+
+async function loadAccounts() {
+  const r = await fetch('/api/admin/accounts');
+  if (!r.ok) return;
+  const { accounts } = await r.json();
+  $('accountsList').innerHTML = accounts.map(a => `
+    <div class="row">
+      <div class="main">
+        <b>${a.name || a.email}</b>
+        <small>${a.email} &middot; ${a.device_count} device${a.device_count === 1 ? '' : 's'} &middot; joined ${fmtDate(a.created_at)}${a.role === 'admin' ? ' &middot; site admin' : ''}</small>
+      </div>
+      ${a.premium ? '<span class="badge good">Premium</span>' : ''}
+      ${a.banned ? '<span class="badge bad">Banned</span>' : ''}
+      ${a.role === 'admin' ? '' : `
+        <button class="btn" data-premium="${a.id}" data-val="${a.premium ? 0 : 1}">${a.premium ? 'Remove premium' : 'Make premium'}</button>
+        <button class="btn ${a.banned ? 'good' : 'danger'}" data-ban="${a.id}" data-val="${a.banned ? 0 : 1}">${a.banned ? 'Unban' : 'Ban'}</button>
+      `}
+    </div>`).join('') || '<small class="hint">No accounts yet.</small>';
+  $('accountsList').querySelectorAll('[data-premium]').forEach(b => b.onclick = async () => {
+    await fetch(`/api/admin/accounts/${b.dataset.premium}/premium`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ premium: b.dataset.val === '1' }) });
+    loadAccounts();
+  });
+  $('accountsList').querySelectorAll('[data-ban]').forEach(b => b.onclick = async () => {
+    await fetch(`/api/admin/accounts/${b.dataset.ban}/ban`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ banned: b.dataset.val === '1' }) });
+    loadAccounts();
+  });
+}
+
+async function loadAds() {
+  const r = await fetch('/api/admin/ads');
+  if (!r.ok) return;
+  const { ads } = await r.json();
+  $('adsList').innerHTML = ads.map(a => `
+    <div class="row" style="flex-wrap:wrap">
+      <div class="main">
+        <b>${a.title}</b>
+        <small>${a.user_email}${a.paid_note ? ' &middot; "' + a.paid_note + '"' : ''}</small>
+        <div style="color:var(--muted);font-size:12.5px;margin-top:4px">${a.body}</div>
+      </div>
+      <button class="btn good" data-approve="${a.id}">Approve</button>
+      <button class="btn danger" data-reject="${a.id}">Reject</button>
+    </div>`).join('') || '<small class="hint">Nothing waiting on review.</small>';
+  $('adsList').querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => {
+    await fetch(`/api/admin/ads/${b.dataset.approve}/approve`, { method: 'POST' });
+    loadAds();
+  });
+  $('adsList').querySelectorAll('[data-reject]').forEach(b => b.onclick = async () => {
+    const reason = prompt('Reason (shown to the submitter)', '') || '';
+    await fetch(`/api/admin/ads/${b.dataset.reject}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
+    loadAds();
+  });
+}
+
+async function boot() {
+  const r = await fetch('/api/me');
+  if (r.status === 401) { $('login').style.display = 'flex'; return; }
+  const me = await r.json();
+  if (!me.isSiteAdmin) { $('gate').style.display = 'block'; return; }
+  $('app').style.display = 'block';
+  loadAccounts();
+  loadAds();
+}
+boot();
+</script>
+</body></html>

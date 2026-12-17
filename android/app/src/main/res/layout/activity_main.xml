@@ -47,6 +47,51 @@
         android:textColorHint="@color/muted"
         android:layout_marginBottom="16dp"/>
 
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Ping interval"
+        android:textColor="@color/muted"
+        android:textSize="12sp"
+        android:layout_marginBottom="4dp"/>
+
+    <RadioGroup
+        android:id="@+id/intervalGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="16dp">
+
+        <RadioButton
+            android:id="@+id/int5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text"
+            android:text="5s"/>
+        <RadioButton
+            android:id="@+id/int15"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text"
+            android:text="15s"/>
+        <RadioButton
+            android:id="@+id/int30"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text"
+            android:text="30s"/>
+        <RadioButton
+            android:id="@+id/int60"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text"
+            android:text="60s"/>
+    </RadioGroup>
+
     <Button
         android:id="@+id/toggleBtn"
         android:layout_width="match_parent"
@@ -73,6 +118,16 @@
         android:textColor="@color/text"
         android:textSize="14sp"
         android:lineSpacingExtra="6dp"
+        android:layout_marginBottom="8dp"/>
+
+    <TextView
+        android:id="@+id/syncInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textColor="@color/muted"
+        android:textSize="12.5sp"
+        android:lineSpacingExtra="4dp"
         android:layout_marginBottom="16dp"/>
 
     <TextView

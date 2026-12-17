@@ -39,6 +39,8 @@ const ICONS = {
   navarrow: '<polygon points="12,3 18,21 12,17 6,21"/>',
   wind: '<path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 14h15a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 11h8"/>',
   chevron: '<polyline points="6,9 12,15 18,9"/>',
+  sparkle: '<path d="M12 3 13.8 9 20 11 13.8 13 12 19 10.2 13 4 11 10.2 9Z"/>',
+  megaphone: '<path d="M12.5 2 3 11.5l4 4L16.5 6Z"/><circle cx="7.3" cy="7.3" r="1.2" fill="currentColor"/><path d="M11 14.5 13.5 21l3-1.2-1.8-5.8"/>',
 };
 function svgIcon(name, cls) {
   return `<svg class="icon ${cls || ''}" viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;

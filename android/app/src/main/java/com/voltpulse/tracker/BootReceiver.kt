@@ -8,7 +8,8 @@ import androidx.core.content.ContextCompat
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED && Prefs.isTracking(context)) {
-            ContextCompat.startForegroundService(context, Intent(context, TrackerService::class.java))
+            val i = Intent(context, TrackerService::class.java).setAction(TrackerService.ACTION_START)
+            ContextCompat.startForegroundService(context, i)
         }
     }
 }
