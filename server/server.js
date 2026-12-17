@@ -99,7 +99,7 @@ const verifyPassword = (pw, stored) => {
   const check = crypto.scryptSync(String(pw), salt, 64).toString('hex');
   return check.length === hash.length && crypto.timingSafeEqual(Buffer.from(check), Buffer.from(hash));
 };
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@voltpulse.local').toLowerCase();
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com).toLowerCase();
 
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
