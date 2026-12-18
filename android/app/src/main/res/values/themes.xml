@@ -37,24 +37,24 @@
         <item name="android:paddingBottom">12dp</item>
     </style>
 
-    <style name="VP.Card">
+    <style name="VP.Card" parent="">
         <item name="android:background">@drawable/bg_card</item>
         <item name="android:padding">18dp</item>
     </style>
 
-    <style name="VP.SectionTitle">
+    <style name="VP.SectionTitle" parent="">
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.02</item>
     </style>
 
-    <style name="VP.Label">
+    <style name="VP.Label" parent="">
         <item name="android:textColor">@color/muted</item>
         <item name="android:textSize">12.5sp</item>
     </style>
 
-    <style name="VP.Value">
+    <style name="VP.Value" parent="">
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">14.5sp</item>
     </style>
