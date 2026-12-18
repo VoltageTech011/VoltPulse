@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="14dp">
+
+        <TextView style="@style/VP.SectionTitle" android:text="TODAY" android:layout_marginBottom="10dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/statsBody" style="@style/VP.Value"
+            android:text="Open this tab after tracking starts to see today\u2019s distance, top speed and battery used."
+            android:lineSpacingExtra="4dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="14dp">
+
+        <LinearLayout style="@style/VP.Card" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginEnd="7dp" android:orientation="vertical">
+            <TextView style="@style/VP.Label" android:text="RAM free" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/monitorRam" style="@style/VP.Value" android:text="\u2014" android:layout_marginTop="4dp"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+
+        <LinearLayout style="@style/VP.Card" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginStart="7dp" android:orientation="vertical">
+            <TextView style="@style/VP.Label" android:text="Storage free" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/monitorStorage" style="@style/VP.Value" android:text="\u2014" android:layout_marginTop="4dp"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="14dp">
+
+        <LinearLayout style="@style/VP.Card" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginEnd="7dp" android:orientation="vertical">
+            <TextView style="@style/VP.Label" android:text="Battery health" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/monitorBattery" style="@style/VP.Value" android:text="\u2014" android:layout_marginTop="4dp"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+
+        <LinearLayout style="@style/VP.Card" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginStart="7dp" android:orientation="vertical">
+            <TextView style="@style/VP.Label" android:text="Network" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/monitorNetwork" style="@style/VP.Value" android:text="\u2014" android:layout_marginTop="4dp"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="24dp">
+
+        <TextView style="@style/VP.SectionTitle" android:text="RECENT EVENTS" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/historyBody" style="@style/VP.Label"
+            android:text="Nothing yet."
+            android:lineSpacingExtra="4dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    </LinearLayout>
+
+</LinearLayout>
+</ScrollView>

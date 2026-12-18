@@ -32,6 +32,9 @@ class TrackerService : Service(), LocationListener {
         const val ACTION_SOS = "com.voltpulse.tracker.SOS"
         private const val WAKELOCK_RENEW_MS = 55 * 60 * 1000L // renew well before Android's 1h cap matters
         private const val FRESH_FIX_TIMEOUT_MS = 8000L
+        const val ACTION_FIX = "com.voltpulse.tracker.FIX"
+        const val EXTRA_LAT = "lat"
+        const val EXTRA_LNG = "lng"
     }
 
     private lateinit var locationManager: LocationManager
@@ -188,9 +191,31 @@ class TrackerService : Service(), LocationListener {
         dispatch(body)
     }
 
+    /** The user-picked interval, stretched out automatically on low battery when smart mode is on. */
+    private fun effectiveIntervalMs(): Long {
+        val base = Prefs.getIntervalMs(this)
+        if (!Prefs.isSmartBatteryMode(this) || SystemMonitor.isCharging(this)) return base
+        val pct = SystemMonitor.batteryPercent(this)
+        return when {
+            pct in 0..15 -> (base * 6).coerceAtMost(300000L)
+            pct in 16..30 -> base * 3
+            else -> base
+        }
+    }
+
+    private fun broadcastFix(location: Location) {
+        try {
+            val i = Intent(ACTION_FIX).setPackage(packageName)
+                .putExtra(EXTRA_LAT, location.latitude)
+                .putExtra(EXTRA_LNG, location.longitude)
+            sendBroadcast(i)
+        } catch (_: Exception) { }
+    }
+
     private fun sendLocation(location: Location, sos: Boolean, stale: Boolean = false) {
+        broadcastFix(location)
         val now = System.currentTimeMillis()
-        val intervalMs = Prefs.getIntervalMs(this)
+        val intervalMs = effectiveIntervalMs()
         if (!sos && now - lastSentAt < intervalMs) return
         lastSentAt = now
 
@@ -216,6 +241,11 @@ class TrackerService : Service(), LocationListener {
         if (key.isEmpty() || server.isEmpty()) return
         if (!server.startsWith("https://")) {
             updateNotification("Server URL must start with https:// \u2014 edit it in the app")
+            return
+        }
+        if (Prefs.isWifiOnlyMode(this) && !SystemMonitor.isOnWifi(this)) {
+            Prefs.queueAdd(this, body.toString())
+            updateNotification("Waiting for Wi-Fi to sync \u2014 ${Prefs.queueSize(this)} queued")
             return
         }
 

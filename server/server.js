@@ -99,15 +99,17 @@ const verifyPassword = (pw, stored) => {
   const check = crypto.scryptSync(String(pw), salt, 64).toString('hex');
   return check.length === hash.length && crypto.timingSafeEqual(Buffer.from(check), Buffer.from(hash));
 };
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com).toLowerCase();
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com').toLowerCase();
 
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
 const APP_LATEST = {
-  versionCode: 2,
-  versionName: '1.1.0',
+  versionCode: 3,
+  versionName: '1.2.0',
   apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
-  notes: 'Offline retry queue, more reliable SOS, configurable ping interval, and in-app update checks.'
+  notes: 'Full redesign: tabbed Home/Assistant/Stats/Settings, QR pairing, fingerprint/PIN app lock, ' +
+    'an in-app AI assistant with voice input, on-device stats and system/network diagnostics, smart ' +
+    'battery mode, Wi-Fi-only mode, a live mini-map, dark mode, and a first-launch tutorial.'
 };
 
 const q = {
@@ -156,6 +158,13 @@ const q = {
 
 // ---------- crypto helpers ----------
 const sha256 = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+function findDeviceByKey(key) {
+  if (!key) return null;
+  const keyHash = sha256(key);
+  const devices = q.listDevices.all();
+  for (const d of devices) { const full = q.getDevice.get(d.id); if (full && safeEq(full.key_hash, keyHash)) return full; }
+  return null;
+}
 const safeEq = (a, b) => {
   const h = s => crypto.createHash('sha256').update(String(s)).digest();
   const ha = h(a), hb = h(b);
@@ -471,6 +480,13 @@ const server = http.createServer(async (req, res) => {
     if (p === '/health') return json(res, 200, { ok: true });
     if (p === '/api/config') return json(res, 200, { googleClientId: process.env.GOOGLE_CLIENT_ID || null });
     if (p === '/api/app/version') return json(res, 200, APP_LATEST);
+    if (p === '/api/speedtest') {
+      // A fixed-size public blob the app can time-download to estimate throughput. Not sensitive,
+      // not personal — just enough bytes to measure a connection.
+      const buf = crypto.randomBytes(262144);
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
+      return res.end(buf);
+    }
 
     // ---- tracker ingest (device pushes its own location) ----
     if (p === '/api/ping' && req.method === 'POST') {
@@ -489,6 +505,35 @@ const server = http.createServer(async (req, res) => {
         broadcast(dev.id, 'alert', { deviceId: dev.id, message: 'SOS triggered', ts, urgent: true }, dev.user_id);
       }
       return json(res, 200, { ok: true, n, device: dev.name });
+    }
+
+    // ---- device-key-scoped read access (for the Android app's own in-app features) ----
+    // A device key already fully authorizes acting as that device (it can push fake location
+    // data under /api/ping), so letting the same key read that SAME device's own stats/history/
+    // AI summary back is not a new trust boundary — it's strictly less than what the key can
+    // already do, and it never exposes any OTHER device's data.
+    if (p === '/api/device/stats') {
+      const dev = findDeviceByKey(url.searchParams.get('key') || '');
+      if (!dev) return json(res, 401, { error: 'bad device key' });
+      const range = Math.min(+url.searchParams.get('range') || 7 * 86400000, 90 * 86400000);
+      return json(res, 200, computeStats(dev.id, Date.now() - range, Date.now() + 1));
+    }
+    if (p === '/api/device/events') {
+      const dev = findDeviceByKey(url.searchParams.get('key') || '');
+      if (!dev) return json(res, 401, { error: 'bad device key' });
+      return json(res, 200, { events: q.listEvents.all(dev.id, 20) });
+    }
+    if (p === '/api/device/summary') {
+      const dev = findDeviceByKey(url.searchParams.get('key') || '');
+      if (!dev) return json(res, 401, { error: 'bad device key' });
+      return json(res, 200, aiDailySummary(dev.id, url.searchParams.get('day')));
+    }
+    if (p === '/api/device/chat' && req.method === 'POST') {
+      const b = await body(req);
+      const dev = findDeviceByKey((b.key || '').toString());
+      if (!dev) return json(res, 401, { error: 'bad device key' });
+      const answer = await aiChat(dev.id, (b.question || '').toString().slice(0, 500));
+      return json(res, 200, answer);
     }
 
     // ---- "ring my phone": the tracker page (authenticated by device key) waits here for a ring ----

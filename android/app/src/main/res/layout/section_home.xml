@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="14dp">
+
+        <TextView style="@style/VP.SectionTitle" android:text="PAIR THIS DEVICE" android:layout_marginBottom="12dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/VP.Input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Device key"
+            android:layout_marginBottom="10dp">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/deviceKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textPassword"
+                android:textColor="@color/text"/>
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/VP.Input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Server URL"
+            android:layout_marginBottom="10dp">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/serverUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textUri"
+                android:textColor="@color/text"/>
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <Button
+            android:id="@+id/scanQrBtn"
+            style="@style/VP.Button.Outline"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Scan QR to pair"/>
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="14dp">
+
+        <TextView style="@style/VP.SectionTitle" android:text="PING INTERVAL" android:layout_marginBottom="4dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/smartBatteryNote" style="@style/VP.Label" android:layout_marginBottom="10dp"
+            android:text="" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+
+        <RadioGroup
+            android:id="@+id/intervalGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton android:id="@+id/int5" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="@color/text" android:text="5s"/>
+            <RadioButton android:id="@+id/int15" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="@color/text" android:text="15s"/>
+            <RadioButton android:id="@+id/int30" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="@color/text" android:text="30s"/>
+            <RadioButton android:id="@+id/int60" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="@color/text" android:text="60s"/>
+        </RadioGroup>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/smartBatterySwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/text"
+            android:text="Smart battery mode (slow down when low)"/>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/wifiOnlySwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text"
+            android:text="Wi-Fi only (pause uploads on mobile data)"/>
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="14dp">
+
+        <TextView style="@style/VP.SectionTitle" android:text="LIVE PREVIEW" android:layout_marginBottom="10dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+
+        <com.voltpulse.tracker.MapPreviewView
+            android:id="@+id/mapPreview"
+            android:layout_width="match_parent"
+            android:layout_height="170dp"/>
+
+        <TextView android:id="@+id/mapCoords" style="@style/VP.Label" android:layout_marginTop="8dp"
+            android:text="No fix yet" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/toggleBtn"
+        style="@style/VP.Button.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Start tracking"
+        android:layout_marginBottom="10dp"/>
+
+    <Button
+        android:id="@+id/sosBtn"
+        style="@style/VP.Button.Danger"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Send SOS"
+        android:layout_marginBottom="16dp"/>
+
+    <TextView
+        android:id="@+id/status"
+        style="@style/VP.Value"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Status: Idle"
+        android:lineSpacingExtra="6dp"
+        android:layout_marginBottom="6dp"/>
+
+    <TextView
+        android:id="@+id/syncInfo"
+        style="@style/VP.Label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:lineSpacingExtra="4dp"
+        android:layout_marginBottom="24dp"/>
+
+</LinearLayout>
+</ScrollView>

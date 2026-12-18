@@ -26,9 +26,12 @@ object UpdateChecker {
     private var downloadId: Long = -1L
     private var receiver: BroadcastReceiver? = null
 
-    fun checkForUpdate(activity: MainActivity) {
+    fun checkForUpdate(activity: MainActivity, manual: Boolean = false) {
         val server = Prefs.getServerUrl(activity).trimEnd('/')
-        if (server.isEmpty() || !server.startsWith("https://")) return
+        if (server.isEmpty() || !server.startsWith("https://")) {
+            if (manual) Toast.makeText(activity, "Set a server URL on the Home tab first", Toast.LENGTH_SHORT).show()
+            return
+        }
 
         executor.execute {
             try {
@@ -36,7 +39,11 @@ object UpdateChecker {
                 conn.connectTimeout = 10000
                 conn.readTimeout = 10000
                 val code = conn.responseCode
-                if (code !in 200..299) { conn.disconnect(); return@execute }
+                if (code !in 200..299) {
+                    conn.disconnect()
+                    if (manual) activity.runOnUiThread { Toast.makeText(activity, "Couldn't check for updates right now", Toast.LENGTH_SHORT).show() }
+                    return@execute
+                }
                 val body = conn.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
                 conn.disconnect()
                 val json = JSONObject(body)
@@ -50,13 +57,16 @@ object UpdateChecker {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
                 } catch (_: Exception) { Int.MAX_VALUE }
 
-                if (latestCode > installedCode && apkUrl.isNotEmpty() &&
-                    Prefs.getDismissedUpdateVersion(activity) < latestCode
-                ) {
+                val isNewer = latestCode > installedCode && apkUrl.isNotEmpty()
+                val stillDismissed = !manual && Prefs.getDismissedUpdateVersion(activity) >= latestCode
+                if (isNewer && !stillDismissed) {
                     activity.runOnUiThread { promptUpdate(activity, latestCode, latestName, apkUrl, notes) }
+                } else if (manual) {
+                    activity.runOnUiThread { Toast.makeText(activity, "You're on the latest version", Toast.LENGTH_SHORT).show() }
                 }
             } catch (_: Exception) {
-                // No connectivity or the check failed — this is a courtesy check, never block the app.
+                if (manual) activity.runOnUiThread { Toast.makeText(activity, "Couldn't check for updates \u2014 check your connection", Toast.LENGTH_SHORT).show() }
+                // Otherwise: this is a background courtesy check, never block or nag the app over it.
             }
         }
     }

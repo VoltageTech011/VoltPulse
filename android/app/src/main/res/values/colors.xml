@@ -1,7 +1,15 @@
 <resources>
-    <color name="bg">#FF07080A</color>
-    <color name="accent">#FF8B5CF6</color>
-    <color name="text">#FFF2F3F6</color>
-    <color name="muted">#FF9AA2AD</color>
-    <color name="bad">#FFFB7185</color>
+    <!-- Light mode (default) -->
+    <color name="bg">#FFF5F4FA</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="surfaceAlt">#FFEDEBF7</color>
+    <color name="accent">#FF7C3AED</color>
+    <color name="accentSoft">#FFEDE4FD</color>
+    <color name="text">#FF17151F</color>
+    <color name="muted">#FF66647A</color>
+    <color name="border">#FFE3E0F0</color>
+    <color name="good">#FF16A34A</color>
+    <color name="warn">#FFD97706</color>
+    <color name="bad">#FFE11D48</color>
+    <color name="onAccent">#FFFFFFFF</color>
 </resources>

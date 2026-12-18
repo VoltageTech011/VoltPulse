@@ -49,4 +49,24 @@ object Prefs {
     // version code the user tapped "Later" on, so we don't nag again for the same build
     fun getDismissedUpdateVersion(ctx: Context): Int = prefs(ctx).getInt("dismissed_update_version", 0)
     fun setDismissedUpdateVersion(ctx: Context, v: Int) { prefs(ctx).edit().putInt("dismissed_update_version", v).apply() }
+
+    // ---- v1.2 settings ----
+    // dark mode override: 0 = follow system, 1 = light, 2 = dark
+    fun getDarkMode(ctx: Context): Int = prefs(ctx).getInt("dark_mode", 0)
+    fun setDarkMode(ctx: Context, v: Int) { prefs(ctx).edit().putInt("dark_mode", v).apply() }
+
+    fun isAppLockEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("app_lock", false)
+    fun setAppLockEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("app_lock", v).apply() }
+
+    fun isSmartBatteryMode(ctx: Context): Boolean = prefs(ctx).getBoolean("smart_battery", true)
+    fun setSmartBatteryMode(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("smart_battery", v).apply() }
+
+    fun isWifiOnlyMode(ctx: Context): Boolean = prefs(ctx).getBoolean("wifi_only", false)
+    fun setWifiOnlyMode(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("wifi_only", v).apply() }
+
+    fun hasSeenTutorial(ctx: Context): Boolean = prefs(ctx).getBoolean("seen_tutorial", false)
+    fun setSeenTutorial(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("seen_tutorial", v).apply() }
+
+    fun getLastSummaryDay(ctx: Context): String = prefs(ctx).getString("last_summary_day", "") ?: ""
+    fun setLastSummaryDay(ctx: Context, v: String) { prefs(ctx).edit().putString("last_summary_day", v).apply() }
 }
