@@ -9,9 +9,9 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * Talks to this device's own read endpoints (/api/device/*) using the device key as the only
- * credential — the same key the app already uses to push location, just reading that same
- * device's own data back. Never touches any other device or account.
+ * Talks to this device's own read endpoints (such as /api/device/stats) using the device key as
+ * the only credential — the same key the app already uses to push location, just reading that
+ * same device's own data back. Never touches any other device or account.
  */
 object DeviceApi {
     private val executor = Executors.newSingleThreadExecutor()
