@@ -60,12 +60,12 @@ No external AI service is required for the core features — they're rule-based 
 
 One feature **does** call an external AI model, and is off until you turn it on:
 
-- **Ask-a-question chat** (`/api/ai/chat`) — lets you ask free-form questions about one of your devices' recent history. This calls the Anthropic API, so it only works if you set an `ANTHROPIC_API_KEY` environment variable. Without it, the endpoint replies with a plain "AI chat isn't configured yet" message instead of failing. The chat is answered only from that device's own stored data (last ~7 days of stats/events/points) — it's not given access to anything else.
+- **Ask-a-question chat** (`/api/ai/chat`) — lets you ask free-form questions about one of your devices' recent history. This calls a free Groq API by default (set `GROQ_API_KEY`), or Anthropic's if you set `ANTHROPIC_API_KEY` instead. Without it, the endpoint replies with a plain "AI chat isn't configured yet" message instead of failing. The chat is answered only from that device's own stored data (last ~7 days of stats/events/points) — it's not given access to anything else.
 
 ## Run locally
 
 ```bash
-cp .env.example .env   # edit ADMIN_PASSWORD, and optionally ADMIN_EMAIL / GOOGLE_CLIENT_ID / ANTHROPIC_API_KEY
+cp .env.example .env   # edit ADMIN_PASSWORD, and optionally ADMIN_EMAIL / GOOGLE_CLIENT_ID / GROQ_API_KEY (or ANTHROPIC_API_KEY)
 npm start
 ```
 Open `http://localhost:3000`, register your own account (or log in with `ADMIN_EMAIL`/`ADMIN_PASSWORD` for the staff account), then add your first device from the dashboard and grab its device key.
@@ -80,7 +80,7 @@ This repo includes `render.yaml` (a Render Blueprint) — no Render-specific cod
 4. Optionally also set these — all are optional and the app degrades gracefully if you skip them:
    - `ADMIN_EMAIL` — email for the bootstrap staff admin account (default `admin@voltpulse.local`).
    - `GOOGLE_CLIENT_ID` — enables the "Sign in with Google" button. Create an OAuth client in Google Cloud Console (type "Web application", add your Render URL as an authorized origin) and paste its client ID here. Leave unset and the Google button simply doesn't appear.
-   - `ANTHROPIC_API_KEY` — enables the AI chat feature (`/api/ai/chat`). Leave unset and that endpoint returns a "not configured" message instead of erroring; the rule-based daily summary and anomaly detection work regardless.
+   - `GROQ_API_KEY` — enables the AI chat feature (`/api/ai/chat`) using Groq's free-tier API. `ANTHROPIC_API_KEY` works too if you'd rather use Claude (paid). Leave both unset and that endpoint returns a "not configured" message instead of erroring; the rule-based daily summary and anomaly detection work regardless.
 5. Deploy.
 
 > **Free tier note:** this Blueprint targets Render's free plan, which has no persistent disk and sleeps after 15 minutes idle. That means location history resets on every restart/redeploy, and the first ping after the service has been asleep may be delayed while it wakes up. To keep history permanently and avoid sleep/cold-starts, upgrade the service to the Starter plan and add a small persistent disk mounted at `/data` with `DATA_DIR=/data` set — then history survives restarts.
@@ -135,7 +135,7 @@ Geolocation only works over **HTTPS** — Render gives you that automatically.
 | `/api/stream` | GET (SSE) | owner | live push |
 | `/api/share` | POST | owner | create an expiring view-only link |
 | `/api/ai/summary` | GET | owner | plain-English daily trip summary (rule-based, no key needed) |
-| `/api/ai/chat` | POST | owner | ask a question about one device's history (needs `ANTHROPIC_API_KEY`) |
+| `/api/ai/chat` | POST | owner | ask a question about one device's history (needs `GROQ_API_KEY` or `ANTHROPIC_API_KEY`) |
 | `/api/ads/active` | GET | — | currently-approved ads, shown in the dashboard banner |
 | `/api/ads/mine` | GET | session | your own submitted ads + their status |
 | `/api/ads` | POST | session | submit a new ad (₦1,500/week, or free if premium) |

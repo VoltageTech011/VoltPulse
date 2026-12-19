@@ -423,11 +423,19 @@ function aiDailySummary(deviceId, dayStr) {
   return { day, summary: parts.join(' '), stats: { distanceKm: +km.toFixed(2), maxSpeedKmh: +(maxSpeed * 3.6).toFixed(1), dwellHours: +dwellHours.toFixed(1), points: pts.length, battDrop } };
 }
 
-// ---------- AI: optional LLM chat (needs ANTHROPIC_API_KEY set on the server) ----------
+// ---------- AI: optional LLM chat ----------
+// Uses GROQ_API_KEY if set (free tier, OpenAI-compatible endpoint), otherwise falls back to
+// ANTHROPIC_API_KEY if that's set instead. Neither is required for the app to work — without
+// either, aiDailySummary()'s rule-based summary above still works fine.
+const SYSTEM_PROMPT = 'You are VoltPulse’s on-device location assistant. Answer the question ONLY using the JSON location data provided below — never invent places, times or events that are not in it. If the data does not contain the answer, say so plainly. Keep answers short and conversational.\n\nDATA:\n';
+
 async function aiChat(deviceId, question) {
   if (!question) return { ok: false, message: 'Ask a question about this device’s recent activity.' };
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return { ok: false, message: 'AI chat isn’t configured yet — add an ANTHROPIC_API_KEY environment variable in Render to turn this on.' };
+  const groqKey = process.env.GROQ_API_KEY;
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  if (!groqKey && !anthropicKey) {
+    return { ok: false, message: 'AI chat isn’t configured yet — add a (free) GROQ_API_KEY, or an ANTHROPIC_API_KEY, environment variable in Render to turn this on.' };
+  }
 
   const since = Date.now() - 7 * 86400000;
   const pts = q.allPointsRange.all(deviceId, since, Date.now() + 1).slice(-500);
@@ -438,14 +446,38 @@ async function aiChat(deviceId, question) {
     recentEvents: events.map(e => ({ type: e.type, message: e.message, at: new Date(e.ts).toISOString() })),
     recentFixes: pts.slice(-50).map(p => ({ lat: +p.lat.toFixed(4), lng: +p.lng.toFixed(4), at: new Date(p.ts).toISOString(), speedKmh: p.spd != null ? +(p.spd * 3.6).toFixed(1) : null, battery: p.batt })),
   };
+
+  if (groqKey) {
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + groqKey },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          max_tokens: 400,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT + JSON.stringify(context) },
+            { role: 'user', content: question },
+          ],
+        }),
+      });
+      if (!r.ok) return { ok: false, message: `AI chat request failed (HTTP ${r.status}).` };
+      const data = await r.json();
+      const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '').trim();
+      return { ok: true, answer: text || 'No answer was returned.' };
+    } catch (e) {
+      return { ok: false, message: 'AI chat request failed: ' + e.message };
+    }
+  }
+
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      headers: { 'Content-Type': 'application/json', 'x-api-key': anthropicKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: 'claude-haiku-4-5',
         max_tokens: 400,
-        system: 'You are VoltPulse’s on-device location assistant. Answer the question ONLY using the JSON location data provided below — never invent places, times or events that are not in it. If the data does not contain the answer, say so plainly. Keep answers short and conversational.\n\nDATA:\n' + JSON.stringify(context),
+        system: SYSTEM_PROMPT + JSON.stringify(context),
         messages: [{ role: 'user', content: question }],
       }),
     });
