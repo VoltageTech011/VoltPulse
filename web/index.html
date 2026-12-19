@@ -88,10 +88,32 @@ hr.sep{border:none;border-top:1px solid var(--glass-border);margin:10px 0}
 #adsBanner .icon{color:var(--muted);flex:none;width:15px;height:15px}
 #adsBanner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #toast.urgent{border-color:var(--bad);color:var(--bad)}
-#login,.modal{position:absolute;z-index:3000;inset:0;background:rgba(5,6,8,.55);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}
-#login .box,.modal .box{width:100%;max-width:380px;border-radius:var(--radius);padding:22px}
+#login,.modal{position:absolute;z-index:3000;inset:0;background:rgba(5,6,8,.6);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}
+.modal .box{width:100%;max-width:380px;border-radius:var(--radius);padding:22px}
 #login h1,.modal h2{margin:0 0 14px;display:flex;align-items:center;gap:8px}
 #login h1 .icon,.modal h2 .icon{color:var(--muted)}
+#login h1{font-size:19px}
+#login p.sub{margin:-8px 0 16px;color:var(--muted);font-size:12.5px}
+.login-shell{width:100%;max-width:920px;display:flex;border-radius:24px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45);animation:loginIn .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes loginIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.login-aside{flex:1.15;min-width:0;padding:44px 40px;background:radial-gradient(circle at 15% 0%, rgba(139,92,246,.55), transparent 55%),radial-gradient(circle at 100% 100%, rgba(109,40,217,.4), transparent 50%),linear-gradient(160deg,#1a1033,#0d0a1a 70%);color:#fff;position:relative;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.login-aside-brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;letter-spacing:.2px;opacity:.95}
+.login-aside-brand .icon{width:20px;height:20px;color:#c4b5fd}
+.login-aside h2{margin:4px 0 0;font-size:25px;line-height:1.28;font-weight:800;letter-spacing:-.2px}
+.login-aside-sub{margin:0;color:rgba(255,255,255,.65);font-size:13.5px;line-height:1.5;max-width:380px}
+.login-features{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+.login-features li{display:flex;gap:12px;align-items:flex-start}
+.login-features .icon{width:19px;height:19px;color:#c4b5fd;flex:none;margin-top:1px;background:rgba(255,255,255,.08);padding:6px;border-radius:10px;box-sizing:content-box}
+.login-features b{display:block;font-size:13.5px;font-weight:700}
+.login-features small{display:block;color:rgba(255,255,255,.55);font-size:12px;margin-top:1px}
+.login-aside-foot{margin-top:auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.5);font-size:11.5px;display:flex;align-items:center;gap:7px}
+.login-aside-foot .icon{width:14px;height:14px;color:rgba(255,255,255,.5);flex:none}
+.login-card{flex:1;min-width:0;max-width:400px;padding:38px 34px;display:flex;flex-direction:column;justify-content:center}
+@media (max-width:760px){
+  .login-shell{max-width:420px;border-radius:var(--radius)}
+  .login-aside{display:none}
+  .login-card{max-width:none;padding:28px 24px}
+}
 .authTabs{display:flex;gap:6px;margin-bottom:12px;background:var(--glass);border-radius:var(--radius-sm);padding:4px}
 .authTab{flex:1;background:transparent;border:0;padding:8px 0;border-radius:calc(var(--radius-sm) - 2px);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
 .authTab.sel{background:var(--accent);color:var(--accent-ink)}
@@ -195,19 +217,34 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
   </div>
 </div>
 
-<div id="login"><div class="box glass">
-  <h1><span id="loginIcon"></span>VoltPulse</h1>
-  <div class="authTabs">
-    <button class="authTab sel" id="tabSignin" type="button">Sign in</button>
-    <button class="authTab" id="tabRegister" type="button">Create account</button>
+<div id="login"><div class="login-shell">
+  <div class="login-aside">
+    <div class="login-aside-brand"><svg class="icon" viewBox="0 0 24 24"><polygon points="13,2 4,14 11,14 10,22 20,10 13,10"/></svg><span>VoltPulse</span></div>
+    <h2>Know exactly where it is. Always.</h2>
+    <p class="login-aside-sub">Live GPS tracking for your own devices, with an AI assistant, smart alerts and a full trip history — all in one place.</p>
+    <ul class="login-features">
+      <li><svg class="icon" viewBox="0 0 24 24"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/></svg><div><b>Live GPS tracking</b><small>Real-time location, updated every few seconds</small></div></li>
+      <li><svg class="icon" viewBox="0 0 24 24"><path d="M12 3 13.8 9 20 11 13.8 13 12 19 10.2 13 4 11 10.2 9Z"/></svg><div><b>AI assistant</b><small>Ask about trips, battery or speed — get real answers</small></div></li>
+      <li><svg class="icon" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 3H4Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><div><b>Smart alerts</b><small>Low battery, speeding and geofence notifications</small></div></li>
+      <li><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg><div><b>Full trip history</b><small>Replay routes and export GPX anytime</small></div></li>
+    </ul>
+    <div class="login-aside-foot"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2 20 6v5c0 5-3.5 9-8 11-4.5-2-8-6-8-11V6Z"/></svg>Your devices only — no camera, mic or hidden access.</div>
   </div>
-  <div id="googleBtnWrap" style="display:none;margin:10px 0"></div>
-  <div id="googleSep" style="display:none;text-align:center;color:var(--muted);font-size:12px;margin:4px 0">or</div>
-  <input id="authName" placeholder="Your name" autocomplete="name" style="display:none">
-  <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
-  <input id="authPw" type="password" placeholder="Password" autocomplete="current-password">
-  <button class="full" id="authBtn">Sign in</button>
-  <div id="err"></div>
+  <div class="login-card glass">
+    <h1><span id="loginIcon"></span>VoltPulse</h1>
+    <p class="sub" id="loginSub">Sign in to track your devices.</p>
+    <div class="authTabs">
+      <button class="authTab sel" id="tabSignin" type="button">Sign in</button>
+      <button class="authTab" id="tabRegister" type="button">Create account</button>
+    </div>
+    <div id="googleBtnWrap" style="display:none;margin:10px 0"></div>
+    <div id="googleSep" style="display:none;text-align:center;color:var(--muted);font-size:12px;margin:4px 0">or</div>
+    <input id="authName" placeholder="Your name" autocomplete="name" style="display:none">
+    <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+    <input id="authPw" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="full" id="authBtn">Sign in</button>
+    <div id="err"></div>
+  </div>
 </div></div>
 
 <div class="modal" id="manageModal"><div class="box glass">
@@ -603,6 +640,7 @@ function setAuthMode(mode) {
   $('tabRegister').classList.toggle('sel', mode === 'register');
   $('authName').style.display = mode === 'register' ? 'block' : 'none';
   $('authBtn').textContent = mode === 'register' ? 'Create account' : 'Sign in';
+  $('loginSub').textContent = mode === 'register' ? 'Create an account to start tracking.' : 'Sign in to track your devices.';
   $('err').textContent = '';
 }
 $('tabSignin').onclick = () => setAuthMode('signin');
