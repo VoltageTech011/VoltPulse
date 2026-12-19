@@ -259,8 +259,9 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
   <div class="field"><label>Speed alert above (km/h, blank = off)</label><input type="number" id="newSpeedAlert" placeholder="off" min="5"></div>
   <button class="full" id="addDeviceBtn">Add device</button>
   <div class="keybox" id="newKeyBox" style="display:none">
-    <small class="hint">Tracker key (shown once) — paste into the phone's tracker app:</small>
+    <small class="hint">Tracker key (shown once) — paste into the phone's tracker app, or scan the QR code with its "Scan QR to pair" button:</small>
     <code id="newKeyText"></code>
+    <div id="newKeyQr" style="display:flex;justify-content:center;background:#fff;border-radius:var(--radius-sm);padding:12px;margin:10px 0"></div>
     <button class="full ghost" id="copyKeyBtn">Copy key</button>
   </div>
   <button class="full ghost" id="closeManage" style="margin-top:14px">Close</button>
@@ -293,6 +294,7 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const DEVICE_ICONS = ['smartphone','truck','bike','watch','key','briefcase'];
@@ -718,7 +720,7 @@ function renderManage(devices) {
       if (!confirm('Generate a new tracker key? The old one will stop working.')) return;
       const r = await api('/api/devices/rotate-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
       const { key } = await r.json();
-      $('newKeyBox').style.display = 'block'; $('newKeyText').textContent = key;
+      $('newKeyBox').style.display = 'block'; $('newKeyText').textContent = key; renderKeyQr(key);
     };
     row.querySelector('.delDev').onclick = async () => {
       if (!confirm('Delete this device and ALL its history?')) return;
@@ -796,11 +798,25 @@ $('addDeviceBtn').onclick = async () => {
   const r = await api('/api/devices/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, icon: newIconSel, color: $('newColor').value, lowBattPct: +$('newLowBatt').value || 15, speedAlertKmh: $('newSpeedAlert').value ? +$('newSpeedAlert').value : null }) });
   if (!r.ok) return toast('Could not add device', 'x', true);
   const d = await r.json();
-  $('newKeyBox').style.display = 'block'; $('newKeyText').textContent = d.key;
+  $('newKeyBox').style.display = 'block'; $('newKeyText').textContent = d.key; renderKeyQr(d.key);
   $('newName').value = '';
   populateDeviceSelect();
 };
 $('copyKeyBtn').onclick = () => { navigator.clipboard.writeText($('newKeyText').textContent); toast('Key copied', 'check'); };
+
+// ---- QR pairing code for the tracker key box ----
+function renderKeyQr(key) {
+  const box = $('newKeyQr');
+  box.innerHTML = '';
+  if (typeof qrcode !== 'function') return; // library failed to load (e.g. offline) — key/copy button still work
+  const pairUri = `voltpulse://pair?key=${encodeURIComponent(key)}&server=${encodeURIComponent(location.origin)}`;
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(pairUri);
+    qr.make();
+    box.innerHTML = qr.createSvgTag(5, 0);
+  } catch (e) { box.style.display = 'none'; }
+}
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 populateDeviceSelect();
