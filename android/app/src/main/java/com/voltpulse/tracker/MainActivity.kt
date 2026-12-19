@@ -369,7 +369,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pInfo = try { packageManager.getPackageInfo(packageName, 0) } catch (_: Exception) { null }
-        aboutText.text = "VoltPulse Tracker" + (pInfo?.versionName?.let { " v$it" } ?: "")
+        aboutText.text = "VoltPulse Tracker" + (pInfo?.versionName?.let { " v$it" } ?: "") +
+            "\nBuilt by Voltage Lord (Odunayo Ayinla)"
     }
 
     // ---------------- App lock ----------------
