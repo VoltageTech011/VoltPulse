@@ -12,6 +12,7 @@ import android.util.AttributeSet
 import android.view.View
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -30,7 +31,9 @@ class MapPreviewView(context: Context, attrs: AttributeSet? = null) : View(conte
 
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val tileCache = HashMap<String, Bitmap>()
+    // ConcurrentHashMap: a background executor thread writes tiles into this while onDraw()
+    // iterates it on the main thread — a plain HashMap would throw ConcurrentModificationException.
+    private val tileCache = ConcurrentHashMap<String, Bitmap>()
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FF8B5CF6") }
     private val dotRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE

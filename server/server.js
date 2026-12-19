@@ -104,12 +104,11 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com').toL
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
 const APP_LATEST = {
-  versionCode: 3,
-  versionName: '1.2.0',
+  versionCode: 4,
+  versionName: '1.2.1',
   apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
-  notes: 'Full redesign: tabbed Home/Assistant/Stats/Settings, QR pairing, fingerprint/PIN app lock, ' +
-    'an in-app AI assistant with voice input, on-device stats and system/network diagnostics, smart ' +
-    'battery mode, Wi-Fi-only mode, a live mini-map, dark mode, and a first-launch tutorial.'
+  notes: 'Fixes a crash in the live mini-map preview (a background tile download could race with the ' +
+    'screen redrawing at the same time). Also adds a developer credit in Settings > About.'
 };
 
 const q = {
