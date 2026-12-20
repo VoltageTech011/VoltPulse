@@ -1,7 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A location "pulse" mark: two signal arcs radiating down to a device dot, instead of a
+     generic lightning bolt. Matches the web app's brandmark icon and favicon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#8B5CF6"
-        android:pathData="M83.25,31.5L36,58.5L51.75,58.5L49.5,76.5L72,49.5L56.25,49.5Z"/>
+    <path
+        android:pathData="M22.5,58.5 a45,45 0 0 1 63,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"/>
+    <path
+        android:pathData="M38.25,74.25 a22.5,22.5 0 0 1 31.5,0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"/>
+    <path
+        android:pathData="M54,90 m-6.75,0 a6.75,6.75 0 1,0 13.5,0 a6.75,6.75 0 1,0 -13.5,0"
+        android:fillColor="#FFFFFF"/>
 </vector>

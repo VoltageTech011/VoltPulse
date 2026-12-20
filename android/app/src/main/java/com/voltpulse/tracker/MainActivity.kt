@@ -3,6 +3,7 @@ package com.voltpulse.tracker
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -90,6 +91,18 @@ class MainActivity : AppCompatActivity() {
                 "You can allow \u201cAll the time\u201d later from Android Settings \u2192 Apps \u2192 VoltPulse \u2192 Permissions."
         }
         actuallyStart()
+    }
+
+    private val requestNotifPerm = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            Prefs.setDailySummaryEnabled(this, true)
+            DailySummaryReceiver.schedule(this)
+        } else {
+            Toast.makeText(this, "Notification permission denied \u2014 the daily summary can't be shown", Toast.LENGTH_LONG).show()
+            findViewById<SwitchMaterial>(R.id.dailySummarySwitch).isChecked = false
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -360,6 +373,41 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             Prefs.setAppLockEnabled(this, checked)
+        }
+
+        val dailySummarySwitch = findViewById<SwitchMaterial>(R.id.dailySummarySwitch)
+        val dailySummaryTimeBtn = findViewById<TextView>(R.id.dailySummaryTimeBtn)
+
+        fun timeLabel(): String {
+            val h = Prefs.getSummaryHour(this)
+            val h12 = when { h == 0 -> 12; h > 12 -> h - 12; else -> h }
+            return "Change time (currently $h12:00 ${if (h < 12) "AM" else "PM"})"
+        }
+        dailySummaryTimeBtn.text = timeLabel()
+
+        dailySummarySwitch.isChecked = Prefs.isDailySummaryEnabled(this)
+        dailySummarySwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    requestNotifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    return@setOnCheckedChangeListener
+                }
+                Prefs.setDailySummaryEnabled(this, true)
+                DailySummaryReceiver.schedule(this)
+            } else {
+                Prefs.setDailySummaryEnabled(this, false)
+                DailySummaryReceiver.cancel(this)
+            }
+        }
+        dailySummaryTimeBtn.setOnClickListener {
+            val current = Prefs.getSummaryHour(this)
+            TimePickerDialog(this, { _, hourOfDay, _ ->
+                Prefs.setSummaryHour(this, hourOfDay)
+                dailySummaryTimeBtn.text = timeLabel()
+                if (Prefs.isDailySummaryEnabled(this)) DailySummaryReceiver.schedule(this)
+            }, current, 0, false).show()
         }
 
         replayBtn.setOnClickListener { showTutorial() }

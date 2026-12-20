@@ -69,4 +69,25 @@ object Prefs {
 
     fun getLastSummaryDay(ctx: Context): String = prefs(ctx).getString("last_summary_day", "") ?: ""
     fun setLastSummaryDay(ctx: Context, v: String) { prefs(ctx).edit().putString("last_summary_day", v).apply() }
+
+    fun isDailySummaryEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("daily_summary", false)
+    fun setDailySummaryEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("daily_summary", v).apply() }
+
+    // hour of day (0-23, local time) the daily summary notification fires at; default 8pm
+    fun getSummaryHour(ctx: Context): Int = prefs(ctx).getInt("summary_hour", 20)
+    fun setSummaryHour(ctx: Context, v: Int) { prefs(ctx).edit().putInt("summary_hour", v).apply() }
+
+    // ---- last known fix, persisted so the home-screen widget can show it without the app open ----
+    fun setLastLocation(ctx: Context, lat: Double, lng: Double, ts: Long) {
+        prefs(ctx).edit()
+            .putFloat("last_lat", lat.toFloat())
+            .putFloat("last_lng", lng.toFloat())
+            .putLong("last_fix_at", ts)
+            .apply()
+    }
+    fun getLastLat(ctx: Context): Double? =
+        if (prefs(ctx).contains("last_lat")) prefs(ctx).getFloat("last_lat", 0f).toDouble() else null
+    fun getLastLng(ctx: Context): Double? =
+        if (prefs(ctx).contains("last_lng")) prefs(ctx).getFloat("last_lng", 0f).toDouble() else null
+    fun getLastFixAt(ctx: Context): Long = prefs(ctx).getLong("last_fix_at", 0L)
 }

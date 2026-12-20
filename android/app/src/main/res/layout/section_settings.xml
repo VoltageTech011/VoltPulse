@@ -53,6 +53,33 @@
         android:orientation="vertical"
         android:layout_marginBottom="14dp">
 
+        <TextView style="@style/VP.SectionTitle" android:text="INSIGHTS" android:layout_marginBottom="6dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/dailySummarySwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text"
+            android:text="Daily trip summary notification"/>
+
+        <TextView
+            android:id="@+id/dailySummaryTimeBtn"
+            style="@style/VP.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:padding="4dp"
+            android:text="Change time"/>
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="14dp">
+
         <TextView style="@style/VP.SectionTitle" android:text="HELP" android:layout_marginBottom="10dp"
             android:layout_width="wrap_content" android:layout_height="wrap_content"/>
 

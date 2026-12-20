@@ -9,6 +9,7 @@
     <color name="muted">#FF9AA2AD</color>
     <color name="border">#FF2A2834</color>
     <color name="good">#FF34D399</color>
+    <color name="goodGlow">#3334D399</color>
     <color name="warn">#FFFBBF24</color>
     <color name="bad">#FFFB7185</color>
     <color name="onAccent">#FFFFFFFF</color>
