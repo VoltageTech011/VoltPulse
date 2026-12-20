@@ -86,7 +86,7 @@
         <!--
           Exported on purpose so automation apps (Tasker, Automate, etc.) can address it by
           explicit broadcast; every action is a no-op unless the user has turned the matching
-          Settings toggle on (Prefs.isRemoteActionsEnabled), off by default.
+          Settings toggle on (Prefs.isRemoteActionsEnabled),<*> off by default.
         -->
         <receiver
             android:name=".RemoteActionReceiver"
