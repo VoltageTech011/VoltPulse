@@ -113,12 +113,12 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com').toL
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
 const APP_LATEST = {
-  versionCode: 6,
-  versionName: '1.4.0',
+  versionCode: 7,
+  versionName: '1.5.0',
   apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
-  notes: 'Adds a home-screen widget (status + last fix + Track/SOS buttons), a Quick Settings SOS tile, ' +
-    'and WhatsApp SOS alerts \u2014 link your own WhatsApp from the web dashboard and set an emergency ' +
-    'contact to message on SOS.'
+  notes: 'Adds launcher shortcuts (long-press the icon for Toggle Tracking / Send SOS / Open Map, ' +
+    'also voice-triggerable via Assistant), auto-track when you leave/arrive on your home Wi\u2011Fi, ' +
+    'Tasker/automation-app support (off by default, in Settings), and a smoother one-dialog app update.'
 };
 
 const q = {

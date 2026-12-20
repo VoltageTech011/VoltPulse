@@ -29,12 +29,23 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <activity
+            android:name=".ShortcutActionActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
 
         <service
             android:name=".TrackerService"
@@ -62,6 +73,29 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WifiHomeReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false" />
+
+        <!--
+          Exported on purpose so automation apps (Tasker, Automate, etc.) can address it by
+          explicit broadcast; every action is a no-op unless the user has turned the matching
+          Settings toggle on (Prefs.isRemoteActionsEnabled), off by default.
+        -->
+        <receiver
+            android:name=".RemoteActionReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.voltpulse.tracker.action.START_TRACKING" />
+                <action android:name="com.voltpulse.tracker.action.STOP_TRACKING" />
+                <action android:name="com.voltpulse.tracker.action.SEND_SOS" />
+            </intent-filter>
         </receiver>
 
         <service

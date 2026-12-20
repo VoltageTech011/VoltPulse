@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Static launcher (long-press icon) shortcuts. Each shortcut's label is also what Assistant
+  listens for — e.g. "Hey Google, Send SOS in VoltPulse Tracker" works automatically once this
+  is installed, with no separate App Actions setup needed.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="toggle_tracking"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_track"
+        android:shortcutShortLabel="@string/shortcut_toggle_short"
+        android:shortcutLongLabel="@string/shortcut_toggle_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.voltpulse.tracker"
+            android:targetClass="com.voltpulse.tracker.ShortcutActionActivity">
+            <extra android:name="voltpulse.shortcut_action" android:value="toggle_tracking" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="send_sos"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_sos"
+        android:shortcutShortLabel="@string/shortcut_sos_short"
+        android:shortcutLongLabel="@string/shortcut_sos_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.voltpulse.tracker"
+            android:targetClass="com.voltpulse.tracker.ShortcutActionActivity">
+            <extra android:name="voltpulse.shortcut_action" android:value="send_sos" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_map"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_map_short"
+        android:shortcutLongLabel="@string/shortcut_map_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.voltpulse.tracker"
+            android:targetClass="com.voltpulse.tracker.MainActivity" />
+    </shortcut>
+</shortcuts>

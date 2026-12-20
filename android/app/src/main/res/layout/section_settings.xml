@@ -80,6 +80,61 @@
         android:orientation="vertical"
         android:layout_marginBottom="14dp">
 
+        <TextView style="@style/VP.SectionTitle" android:text="AUTOMATION" android:layout_marginBottom="6dp"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/wifiAutoTrackSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text"
+            android:text="Auto-track when leaving home Wi\u2011Fi"/>
+
+        <TextView
+            android:id="@+id/homeWifiText"
+            style="@style/VP.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Home network: not set"/>
+
+        <TextView
+            android:id="@+id/setHomeWifiBtn"
+            style="@style/VP.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:padding="4dp"
+            android:text="Use current Wi\u2011Fi as home"/>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="14dp"
+            android:background="?android:attr/listDivider"/>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/remoteActionsSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text"
+            android:text="Allow Tasker/automation apps to trigger actions"/>
+
+        <TextView
+            style="@style/VP.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Lets any automation app on this phone start/stop tracking or send an SOS. Leave this off unless you set up your own automation."/>
+    </LinearLayout>
+
+    <LinearLayout
+        style="@style/VP.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="14dp">
+
         <TextView style="@style/VP.SectionTitle" android:text="HELP" android:layout_marginBottom="10dp"
             android:layout_width="wrap_content" android:layout_height="wrap_content"/>
 

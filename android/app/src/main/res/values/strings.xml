@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">VoltPulse</string>
     <string name="widget_description">Tracking status, last known location, and quick Track/SOS buttons.</string>
+
+    <string name="shortcut_toggle_short">Toggle tracking</string>
+    <string name="shortcut_toggle_long">Start or stop tracking</string>
+    <string name="shortcut_sos_short">Send SOS</string>
+    <string name="shortcut_sos_long">Send an SOS alert</string>
+    <string name="shortcut_map_short">Open map</string>
+    <string name="shortcut_map_long">Open VoltPulse map</string>
 </resources>

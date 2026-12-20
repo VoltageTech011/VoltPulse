@@ -416,6 +416,44 @@ class MainActivity : AppCompatActivity() {
             UpdateChecker.checkForUpdate(this, manual = true)
         }
 
+        // ---- Wi-Fi home automation ----
+        val wifiAutoTrackSwitch = findViewById<SwitchMaterial>(R.id.wifiAutoTrackSwitch)
+        val homeWifiText = findViewById<TextView>(R.id.homeWifiText)
+        val setHomeWifiBtn = findViewById<TextView>(R.id.setHomeWifiBtn)
+
+        fun refreshHomeWifiLabel() {
+            val ssid = Prefs.getHomeSsid(this)
+            homeWifiText.text = if (ssid.isEmpty()) "Home network: not set" else "Home network: $ssid"
+        }
+        refreshHomeWifiLabel()
+
+        wifiAutoTrackSwitch.isChecked = Prefs.isWifiAutoTrackEnabled(this)
+        wifiAutoTrackSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked && Prefs.getHomeSsid(this).isEmpty()) {
+                Toast.makeText(this, "Set your home Wi\u2011Fi first", Toast.LENGTH_SHORT).show()
+                wifiAutoTrackSwitch.isChecked = false
+                return@setOnCheckedChangeListener
+            }
+            Prefs.setWifiAutoTrackEnabled(this, checked)
+            if (checked) WifiHomeAutomation.start(this) else WifiHomeAutomation.stop(this)
+        }
+        setHomeWifiBtn.setOnClickListener {
+            val ssid = WifiHomeAutomation.currentSsid(this)
+            if (ssid == null) {
+                Toast.makeText(this, "Connect to your home Wi\u2011Fi first, then tap this again", Toast.LENGTH_LONG).show()
+            } else {
+                Prefs.setHomeSsid(this, ssid)
+                refreshHomeWifiLabel()
+                Toast.makeText(this, "Home network set to $ssid", Toast.LENGTH_SHORT).show()
+                if (wifiAutoTrackSwitch.isChecked) WifiHomeAutomation.start(this)
+            }
+        }
+
+        // ---- Tasker/automation remote actions ----
+        val remoteActionsSwitch = findViewById<SwitchMaterial>(R.id.remoteActionsSwitch)
+        remoteActionsSwitch.isChecked = Prefs.isRemoteActionsEnabled(this)
+        remoteActionsSwitch.setOnCheckedChangeListener { _, checked -> Prefs.setRemoteActionsEnabled(this, checked) }
+
         val pInfo = try { packageManager.getPackageInfo(packageName, 0) } catch (_: Exception) { null }
         aboutText.text = "VoltPulse Tracker" + (pInfo?.versionName?.let { " v$it" } ?: "") +
             "\nBuilt by Voltage Lord (Odunayo Ayinla)"
@@ -488,7 +526,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        UpdateChecker.unregisterReceiver(this)
         fixReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
     }
 

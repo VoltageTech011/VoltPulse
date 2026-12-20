@@ -16,5 +16,7 @@ class BootReceiver : BroadcastReceiver() {
         if (Prefs.isDailySummaryEnabled(context)) {
             DailySummaryReceiver.schedule(context)
         }
+        // Network callbacks don't survive a reboot either — re-register if the user enabled this.
+        WifiHomeAutomation.restartIfEnabled(context)
     }
 }

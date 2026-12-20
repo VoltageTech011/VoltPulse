@@ -90,4 +90,20 @@ object Prefs {
     fun getLastLng(ctx: Context): Double? =
         if (prefs(ctx).contains("last_lng")) prefs(ctx).getFloat("last_lng", 0f).toDouble() else null
     fun getLastFixAt(ctx: Context): Long = prefs(ctx).getLong("last_fix_at", 0L)
+
+    // ---- v1.5: Wi-Fi home automation (auto-track when leaving/arriving home Wi-Fi) ----
+    fun isWifiAutoTrackEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("wifi_auto_track", false)
+    fun setWifiAutoTrackEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("wifi_auto_track", v).apply() }
+
+    // SSID without surrounding quotes
+    fun getHomeSsid(ctx: Context): String = prefs(ctx).getString("home_ssid", "") ?: ""
+    fun setHomeSsid(ctx: Context, v: String) { prefs(ctx).edit().putString("home_ssid", v).apply() }
+
+    // whether the last Wi-Fi check found us connected to the home network (to detect the transition)
+    fun isOnHomeWifi(ctx: Context): Boolean = prefs(ctx).getBoolean("on_home_wifi", false)
+    fun setOnHomeWifi(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("on_home_wifi", v).apply() }
+
+    // ---- v1.5: Tasker/Automate-style remote broadcast intents (off by default: see RemoteActionReceiver) ----
+    fun isRemoteActionsEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("remote_actions", false)
+    fun setRemoteActionsEnabled(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("remote_actions", v).apply() }
 }
