@@ -10,7 +10,7 @@ import android.widget.Toast
 /**
  * Receives the result of a PackageInstaller session started by UpdateChecker. The system still
  * requires one confirmation dialog for a sideloaded app's first self-update (STATUS_PENDING_USER_ACTION
- * below) — after that, once VoltPulse has installed its own update once, Android treats it as the
+ * below) — after that, once VoltPulse (Voltage) has installed its own update once, Android treats it as the
  * installer of record for itself and later same-signature updates can skip that dialog entirely.
  */
 class UpdateInstallReceiver : BroadcastReceiver() {
