@@ -7,6 +7,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { exec } = require('child_process');
+const { promisify } = require('util');
+const execAsync = promisify(exec);
 const { DatabaseSync } = require('node:sqlite');
 
 const PORT = process.env.PORT || 3000;
@@ -87,6 +90,12 @@ db.exec(`
   const cols = db.prepare("PRAGMA table_info(devices)").all().map(c => c.name);
   if (!cols.includes('user_id')) db.exec('ALTER TABLE devices ADD COLUMN user_id TEXT');
 }
+// ---------- migration: users gain a WhatsApp SOS link ----------
+{
+  const cols = db.prepare("PRAGMA table_info(users)").all().map(c => c.name);
+  if (!cols.includes('wa_phone')) db.exec('ALTER TABLE users ADD COLUMN wa_phone TEXT');
+  if (!cols.includes('wa_contact')) db.exec('ALTER TABLE users ADD COLUMN wa_contact TEXT');
+}
 // ---------- password hashing (built-in scrypt, zero deps) ----------
 const hashPassword = pw => {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -104,11 +113,12 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com').toL
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
 const APP_LATEST = {
-  versionCode: 5,
-  versionName: '1.3.0',
+  versionCode: 6,
+  versionName: '1.4.0',
   apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
-  notes: 'New professional logo and a redesigned "connected" status indicator, plus an optional daily ' +
-    'trip summary notification (Settings > Insights).'
+  notes: 'Adds a home-screen widget (status + last fix + Track/SOS buttons), a Quick Settings SOS tile, ' +
+    'and WhatsApp SOS alerts \u2014 link your own WhatsApp from the web dashboard and set an emergency ' +
+    'contact to message on SOS.'
 };
 
 const q = {
@@ -142,6 +152,8 @@ const q = {
     FROM users u ORDER BY u.created_at ASC`),
   setUserPremium: db.prepare('UPDATE users SET premium=? WHERE id=?'),
   setUserBanned: db.prepare('UPDATE users SET banned=? WHERE id=?'),
+  setUserWaPhone: db.prepare('UPDATE users SET wa_phone=? WHERE id=?'),
+  setUserWaContact: db.prepare('UPDATE users SET wa_contact=? WHERE id=?'),
 
   insertAd: db.prepare('INSERT INTO ads (id,user_id,title,body,link,status,fee_paid,created_at,approved_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)'),
   getAd: db.prepare('SELECT * FROM ads WHERE id=?'),
@@ -241,7 +253,144 @@ function sendRing(deviceId) {
 setInterval(() => {
   for (const set of clients.values()) for (const c of set) c.write(': ping\n\n');
   for (const set of ringWaiters.values()) for (const c of set) c.write(': ping\n\n');
+  for (const set of waClients.values()) for (const c of set) c.write(': ping\n\n');
 }, 20000);
+
+// ---------- WhatsApp SOS (via Baileys) ----------
+// Best-effort and fully optional: if the @whiskeysockets/baileys package isn't installed, or a
+// socket fails to connect, every function below degrades to a no-op rather than crashing the
+// server — the rest of VoltPulse (tracking, the dashboard, AI) never depends on this working.
+// Each account's own auth session lives under DATA_DIR/wa-auth/<userId>, which persists across
+// idle sleep/wake on Render's free tier but is wiped on a fresh deploy (new container) — that just
+// means a re-scan of the QR code next time, same tradeoff as everything else under DATA_DIR.
+const waClients = new Map();   // userId -> Set(res), a dedicated SSE channel for QR/status updates
+const waSocks = new Map();     // userId -> { sock, status: 'connecting'|'connected'|'disconnected', phone }
+const WA_AUTH_ROOT = path.join(DATA_DIR, 'wa-auth');
+let waLibPromise = null;
+// This service's Render build step doesn't run `npm install` (the core server is deliberately
+// zero-dependency). Rather than require a dashboard change, install this one optional dependency
+// lazily, the first time someone actually tries to use WhatsApp SOS — it lands in this app's own
+// folder, survives idle sleep/wake same as everything else under here, and just needs reinstalling
+// after a fresh deploy (same tradeoff as the rest of what's local to this container).
+async function ensureBaileysInstalled() {
+  try { require.resolve('@whiskeysockets/baileys'); return true; } catch (_) {}
+  try {
+    console.log('WhatsApp SOS: installing @whiskeysockets/baileys (first use since this container started)...');
+    await execAsync('npm install @whiskeysockets/baileys@^6.7.9 --no-save --no-audit --no-fund --omit=dev', { cwd: __dirname, timeout: 120000 });
+    return true;
+  } catch (e) {
+    console.error('WhatsApp SOS: could not install @whiskeysockets/baileys at runtime —', e.message);
+    return false;
+  }
+}
+function loadWaLib() {
+  if (!waLibPromise) {
+    waLibPromise = ensureBaileysInstalled().then(ok => {
+      if (!ok) return null;
+      return import('@whiskeysockets/baileys').then(mod => {
+        const makeWASocket = mod.makeWASocket || mod.default;
+        if (typeof makeWASocket !== 'function') throw new Error('unexpected baileys export shape');
+        return { makeWASocket, useMultiFileAuthState: mod.useMultiFileAuthState, DisconnectReason: mod.DisconnectReason };
+      });
+    }).catch(e => {
+      console.error('WhatsApp SOS unavailable (baileys failed to load):', e.message);
+      return null;
+    });
+  }
+  return waLibPromise;
+}
+function silentLogger() {
+  const noop = () => {};
+  const l = { trace: noop, debug: noop, info: noop, warn: noop, error: noop, fatal: noop, level: 'silent' };
+  l.child = () => silentLogger();
+  return l;
+}
+function waBroadcast(userId, event, data) {
+  const set = waClients.get(userId);
+  if (!set) return;
+  const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const c of set) c.write(msg);
+}
+function waStatus(userId) {
+  const s = waSocks.get(userId);
+  return s ? { status: s.status, phone: s.phone || null } : { status: 'disconnected', phone: null };
+}
+async function startWaSock(userId) {
+  const lib = await loadWaLib();
+  if (!lib) { waBroadcast(userId, 'wa_status', { status: 'unavailable', phone: null }); return; }
+  const existing = waSocks.get(userId);
+  if (existing && (existing.status === 'connecting' || existing.status === 'connected')) return;
+  const entry = { sock: null, status: 'connecting', phone: null };
+  waSocks.set(userId, entry);
+  waBroadcast(userId, 'wa_status', { status: 'connecting', phone: null });
+  try {
+    const authDir = path.join(WA_AUTH_ROOT, userId);
+    fs.mkdirSync(authDir, { recursive: true });
+    const { state, saveCreds } = await lib.useMultiFileAuthState(authDir);
+    const sock = lib.makeWASocket({ auth: state, logger: silentLogger(), printQRInTerminal: false });
+    entry.sock = sock;
+    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('connection.update', (u) => {
+      if (u.qr) waBroadcast(userId, 'wa_qr', { qr: u.qr });
+      if (u.connection === 'open') {
+        entry.status = 'connected';
+        entry.phone = (sock.user && sock.user.id ? sock.user.id.split(':')[0].split('@')[0] : null);
+        q.setUserWaPhone.run(entry.phone, userId);
+        waBroadcast(userId, 'wa_status', { status: 'connected', phone: entry.phone });
+      } else if (u.connection === 'close') {
+        const code = u.lastDisconnect?.error?.output?.statusCode;
+        const loggedOut = lib.DisconnectReason && code === lib.DisconnectReason.loggedOut;
+        entry.status = 'disconnected';
+        waBroadcast(userId, 'wa_status', { status: 'disconnected', phone: entry.phone });
+        if (loggedOut) {
+          waSocks.delete(userId);
+          q.setUserWaPhone.run(null, userId);
+          fs.rmSync(authDir, { recursive: true, force: true });
+        } else {
+          // transient drop (network blip, server woke from idle) — reconnect quietly in the background
+          waSocks.delete(userId);
+          setTimeout(() => { startWaSock(userId).catch(() => {}); }, 4000);
+        }
+      }
+    });
+  } catch (e) {
+    console.error('WhatsApp connect failed for', userId, e.message);
+    entry.status = 'disconnected';
+    waBroadcast(userId, 'wa_status', { status: 'disconnected', phone: null });
+  }
+}
+function stopWaSock(userId) {
+  const entry = waSocks.get(userId);
+  try { entry?.sock?.logout?.(); } catch (_) {}
+  try { entry?.sock?.end?.(new Error('user disconnected')); } catch (_) {}
+  waSocks.delete(userId);
+  q.setUserWaPhone.run(null, userId);
+  fs.rmSync(path.join(WA_AUTH_ROOT, userId), { recursive: true, force: true });
+  waBroadcast(userId, 'wa_status', { status: 'disconnected', phone: null });
+}
+async function sendWaAlert(userId, deviceName, point) {
+  try {
+    const u = q.getUserById.get(userId);
+    if (!u || !u.wa_contact) return;
+    const entry = waSocks.get(userId);
+    if (!entry || entry.status !== 'connected' || !entry.sock) return;
+    const jid = `${u.wa_contact}@s.whatsapp.net`;
+    const mapsUrl = point ? `https://maps.google.com/?q=${point.lat},${point.lng}` : null;
+    const text = `\u{1F6A8} SOS from ${deviceName} via VoltPulse` + (mapsUrl ? `\n${mapsUrl}` : '\n(no location fix yet)');
+    await entry.sock.sendMessage(jid, { text });
+    if (point) await entry.sock.sendMessage(jid, { location: { degreesLatitude: point.lat, degreesLongitude: point.lng } });
+  } catch (e) {
+    console.error('WhatsApp SOS send failed:', e.message);
+  }
+}
+// Reconnect any account that was previously linked (its auth folder survived an idle sleep/wake).
+try {
+  if (fs.existsSync(WA_AUTH_ROOT)) {
+    for (const userId of fs.readdirSync(WA_AUTH_ROOT)) {
+      startWaSock(userId).catch(() => {});
+    }
+  }
+} catch (_) {}
 
 // ---------- geofence state (in-memory, resets on restart) ----------
 const geoState = new Map(); // `${deviceId}:${geofenceId}` -> boolean inside
@@ -534,6 +683,10 @@ const server = http.createServer(async (req, res) => {
         const ts = Date.now();
         q.insertEvent.run(dev.id, 'sos', 'SOS triggered from the tracker', ts);
         broadcast(dev.id, 'alert', { deviceId: dev.id, message: 'SOS triggered', ts, urgent: true }, dev.user_id);
+        if (dev.user_id) {
+          const point = lastStoredByDevice.get(dev.id) || null;
+          sendWaAlert(dev.user_id, dev.name, point).catch(() => {});
+        }
       }
       return json(res, 200, { ok: true, n, device: dev.name });
     }
@@ -795,6 +948,39 @@ const server = http.createServer(async (req, res) => {
         const b = await body(req);
         const answer = await aiChat(effectiveDevice, (b.question || '').toString().slice(0, 500));
         return json(res, 200, answer);
+      }
+
+      // ---- WhatsApp SOS: account-level (not device-scoped), own WhatsApp account via Baileys ----
+      if (p === '/api/wa/stream' && req.method === 'GET') {
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+        res.write(`event: wa_status\ndata: ${JSON.stringify(waStatus(sess.userId))}\n\n`);
+        if (!waClients.has(sess.userId)) waClients.set(sess.userId, new Set());
+        waClients.get(sess.userId).add(res);
+        req.on('close', () => waClients.get(sess.userId)?.delete(res));
+        return;
+      }
+      if (p === '/api/wa/status' && req.method === 'GET') {
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
+        return json(res, 200, { ...waStatus(sess.userId), contact: me.wa_contact || null });
+      }
+      if (p === '/api/wa/connect' && req.method === 'POST') {
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
+        startWaSock(sess.userId).catch(() => {});
+        return json(res, 200, { status: 'connecting' });
+      }
+      if (p === '/api/wa/disconnect' && req.method === 'POST') {
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
+        stopWaSock(sess.userId);
+        return json(res, 200, { ok: true });
+      }
+      if (p === '/api/wa/contact' && req.method === 'POST') {
+        if (!isOwner) return json(res, 403, { error: 'forbidden' });
+        const b = await body(req);
+        const digits = (b.phone || '').toString().replace(/[^0-9]/g, '').slice(0, 15);
+        if (digits.length < 8) return json(res, 400, { error: 'Enter a full phone number, digits only (country code first, no +)' });
+        q.setUserWaContact.run(digits, sess.userId);
+        return json(res, 200, { ok: true, contact: digits });
       }
 
       // ---- site admin: account + ads moderation (no location data) ----

@@ -171,6 +171,7 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
   <button class="iconbtn bubble danger" id="clear" title="Clear history" style="display:none"></button>
   <div class="sep"></div>
   <button class="iconbtn bubble" id="ai" title="AI insights" style="display:none"></button>
+  <button class="iconbtn bubble" id="wa" title="WhatsApp SOS contact" style="display:none"></button>
   <button class="iconbtn bubble" id="ads" title="Promote an ad" style="display:none"></button>
   <a class="iconbtn bubble" id="adminLink" href="/admin" title="Admin panel" style="display:none"></a>
   <div class="sep"></div>
@@ -297,6 +298,21 @@ small.hint{color:var(--muted);display:block;margin-bottom:8px}
   <button class="full ghost" id="closeAi" style="margin-top:14px">Close</button>
 </div></div>
 
+<div class="modal" id="waModal"><div class="box glass">
+  <h2><span id="waIcon"></span>WhatsApp SOS</h2>
+  <small class="hint">Link your own WhatsApp account once, then set who should get a message with your live location whenever SOS is triggered. This uses an unofficial WhatsApp client, so it may occasionally need relinking \u2014 not a verified business integration.</small>
+  <div id="waStatusBox" class="keybox" style="margin-top:10px">Checking status&hellip;</div>
+  <div id="waQrBox" style="display:none;justify-content:center;background:#fff;border-radius:var(--radius-sm);padding:12px;margin:10px 0"></div>
+  <button class="full" id="waConnectBtn">Connect WhatsApp</button>
+  <button class="full ghost" id="waDisconnectBtn" style="display:none;margin-top:8px">Disconnect</button>
+  <hr class="sep">
+  <b style="font-size:12.5px;color:var(--muted)">EMERGENCY CONTACT</b>
+  <small class="hint">The WhatsApp number to message on SOS \u2014 country code first, digits only, no plus sign (e.g. 2348012345678).</small>
+  <input id="waContactInput" placeholder="2348012345678" style="margin-top:8px">
+  <button class="full" id="waContactSaveBtn">Save contact</button>
+  <button class="full ghost" id="closeWa" style="margin-top:14px">Close</button>
+</div></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.min.js"></script>
 <script>
@@ -328,10 +344,12 @@ $('evIcon').innerHTML = svgIcon('calendar');
 $('loginIcon').innerHTML = svgIcon('brandmark');
 $('mgIcon').innerHTML = svgIcon('settings');
 $('ai').innerHTML = svgIcon('sparkle');
+$('wa').innerHTML = svgIcon('message');
 $('ads').innerHTML = svgIcon('megaphone');
 $('adminLink').innerHTML = svgIcon('shield');
 $('adsIcon').innerHTML = svgIcon('megaphone');
 $('aiIcon').innerHTML = svgIcon('sparkle');
+$('waIcon').innerHTML = svgIcon('message');
 $('newIconPick').innerHTML = DEVICE_ICONS.map(i => `<button type="button" data-icon="${i}">${svgIcon(i)}</button>`).join('');
 let newIconSel = 'smartphone';
 $('newIconPick').querySelectorAll('button').forEach(b => {
@@ -624,7 +642,7 @@ async function populateDeviceSelect() {
   const { devices, role: rl } = await r.json();
   role = rl;
   const admin = role === 'admin';
-  ['share', 'clear', 'geofence', 'manageBtn', 'ring', 'ads', 'ai'].forEach(id => $(id).style.display = admin ? 'flex' : 'none');
+  ['share', 'clear', 'geofence', 'manageBtn', 'ring', 'ads', 'ai', 'wa'].forEach(id => $(id).style.display = admin ? 'flex' : 'none');
   $('deviceChip').style.display = devices.length > 1 ? 'flex' : 'none';
   $('deviceSel').innerHTML = devices.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
   $('deviceSel').onchange = () => selectDevice($('deviceSel').value, devices);
@@ -797,6 +815,73 @@ $('aiAskBtn').onclick = async () => {
   const d = await r.json();
   $('aiAnswerBox').textContent = d.ok ? d.answer : d.message;
 };
+
+// ---- WhatsApp SOS panel ----
+let waEs = null;
+function waRenderStatus(d) {
+  const box = $('waStatusBox');
+  if (d.status === 'connected') {
+    box.textContent = `Connected as +${d.phone}`;
+    $('waConnectBtn').style.display = 'none';
+    $('waDisconnectBtn').style.display = 'block';
+    $('waQrBox').style.display = 'none';
+  } else if (d.status === 'connecting') {
+    box.textContent = 'Connecting\u2026 scan the QR code below in WhatsApp (Linked devices \u2192 Link a device).';
+    $('waConnectBtn').style.display = 'none';
+    $('waDisconnectBtn').style.display = 'none';
+  } else if (d.status === 'unavailable') {
+    box.textContent = 'WhatsApp SOS could not start on the server right now. Try again in a minute.';
+    $('waConnectBtn').style.display = 'block';
+    $('waDisconnectBtn').style.display = 'none';
+    $('waQrBox').style.display = 'none';
+  } else {
+    box.textContent = 'Not connected.';
+    $('waConnectBtn').style.display = 'block';
+    $('waDisconnectBtn').style.display = 'none';
+    $('waQrBox').style.display = 'none';
+  }
+}
+function waRenderQr(qrText) {
+  const box = $('waQrBox');
+  box.innerHTML = '';
+  box.style.display = 'flex';
+  if (typeof qrcode !== 'function') return;
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(qrText);
+    qr.make();
+    box.innerHTML = qr.createSvgTag(4, 0);
+  } catch (e) { box.style.display = 'none'; }
+}
+$('wa').onclick = async () => {
+  $('waModal').style.display = 'flex';
+  $('waQrBox').style.display = 'none';
+  const r = await api('/api/wa/status');
+  if (r.ok) {
+    const d = await r.json();
+    waRenderStatus(d);
+    $('waContactInput').value = d.contact || '';
+  }
+  if (waEs) waEs.close();
+  waEs = new EventSource(mk('/api/wa/stream'));
+  waEs.addEventListener('wa_status', e => waRenderStatus(JSON.parse(e.data)));
+  waEs.addEventListener('wa_qr', e => waRenderQr(JSON.parse(e.data).qr));
+};
+$('closeWa').onclick = () => { $('waModal').style.display = 'none'; if (waEs) { waEs.close(); waEs = null; } };
+$('waConnectBtn').onclick = async () => { $('waStatusBox').textContent = 'Connecting\u2026'; await api('/api/wa/connect', { method: 'POST' }); };
+$('waDisconnectBtn').onclick = async () => {
+  if (!confirm('Disconnect WhatsApp? SOS alerts will stop going to your emergency contact until you relink.')) return;
+  await api('/api/wa/disconnect', { method: 'POST' });
+  waRenderStatus({ status: 'disconnected' });
+};
+$('waContactSaveBtn').onclick = async () => {
+  const phone = $('waContactInput').value.trim();
+  const r = await api('/api/wa/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) });
+  const d = await r.json();
+  if (!r.ok) return toast(d.error || 'Could not save contact', 'x', true);
+  toast('Emergency contact saved', 'check');
+};
+
 $('addDeviceBtn').onclick = async () => {
   const name = $('newName').value.trim() || 'My Device';
   const r = await api('/api/devices/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, icon: newIconSel, color: $('newColor').value, lowBattPct: +$('newLowBatt').value || 15, speedAlertKmh: $('newSpeedAlert').value ? +$('newSpeedAlert').value : null }) });

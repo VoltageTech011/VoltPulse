@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">VoltPulse</string>
+    <string name="widget_description">Tracking status, last known location, and quick Track/SOS buttons.</string>
 </resources>

@@ -1,0 +1,10 @@
+{
+  "name": "voltpulse-server",
+  "private": true,
+  "version": "1.0.0",
+  "description": "VoltPulse backend. Core server is zero-dependency (Node 22+, node:sqlite); the only dependency is Baileys, used purely for the optional WhatsApp SOS feature.",
+  "main": "server.js",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9"
+  }
+}

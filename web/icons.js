@@ -2,6 +2,7 @@
 // Each entry is the inner markup of a 24x24 viewBox, stroke-based icon.
 const ICONS = {
   brandmark: '<path d="M5,13 a10,10 0 0 1 14,0"/><path d="M8.3,16.6 a5,5 0 0 1 7.4,0"/><circle cx="12" cy="20.3" r="1.6" fill="currentColor"/>',
+  message: '<path d="M4,5 H20 a1,1 0 0 1 1,1 V16 a1,1 0 0 1 -1,1 H9 L4,21 V6 a1,1 0 0 1 1,-1 Z"/><circle cx="8.5" cy="11" r="0.9" fill="currentColor"/><circle cx="12" cy="11" r="0.9" fill="currentColor"/><circle cx="15.5" cy="11" r="0.9" fill="currentColor"/>',
   moon: '<path d="M20 12.8A8.5 8.5 0 1 1 11.2 4 6.8 6.8 0 0 0 20 12.8Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><line x1="12" y1="1.5" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22.5" y2="12"/><line x1="4.4" y1="4.4" x2="6.5" y2="6.5"/><line x1="17.5" y1="17.5" x2="19.6" y2="19.6"/><line x1="4.4" y1="19.6" x2="6.5" y2="17.5"/><line x1="17.5" y1="6.5" x2="19.6" y2="4.4"/>',
   cloud: '<path d="M7 18h11a4 4 0 0 0 0-8 6 6 0 0 0-11.3-1.8A4.5 4.5 0 0 0 7 18Z"/>',

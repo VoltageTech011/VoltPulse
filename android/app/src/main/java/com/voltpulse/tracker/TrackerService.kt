@@ -87,6 +87,7 @@ class TrackerService : Service(), LocationListener {
         fetchInitialFix()
         flushQueue()
         updateNotification("Waiting for a location fix\u2026")
+        VoltPulseWidgetProvider.pushUpdate(this)
     }
 
     private fun stopTracking() {
@@ -94,6 +95,7 @@ class TrackerService : Service(), LocationListener {
         try { locationManager.removeUpdates(this) } catch (_: Exception) {}
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        VoltPulseWidgetProvider.pushUpdate(this)
     }
 
     private fun acquireWakeLock() {
@@ -215,6 +217,8 @@ class TrackerService : Service(), LocationListener {
     private fun sendLocation(location: Location, sos: Boolean, stale: Boolean = false) {
         broadcastFix(location)
         val now = System.currentTimeMillis()
+        Prefs.setLastLocation(this, location.latitude, location.longitude, now)
+        VoltPulseWidgetProvider.pushUpdate(this)
         val intervalMs = effectiveIntervalMs()
         if (!sos && now - lastSentAt < intervalMs) return
         lastSentAt = now
