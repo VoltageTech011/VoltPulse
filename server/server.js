@@ -113,14 +113,11 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com').toL
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
 const APP_LATEST = {
-  versionCode: 8,
-  versionName: '1.5.1',
+  versionCode: 9,
+  versionName: '1.5.2',
   apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
-  notes: 'Fixes a build issue that broke the previous release, shrinks the APK (code/resource ' +
-    'minification) to reduce app size, and pins a stable signing key for all future builds so ' +
-    'in-app updates install smoothly instead of failing. One-time note: this update still needs a ' +
-    'manual reinstall (uninstall then install) because of the signing-key fix \u2014 every update after ' +
-    'this one will install in place normally.'
+  notes: 'The server URL on the home screen is now a tap-to-open button instead of an editable ' +
+    'text field (there is only ever one server, so there was nothing to type).'
 };
 
 const q = {

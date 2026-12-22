@@ -42,7 +42,7 @@ import java.util.Date
 class MainActivity : AppCompatActivity() {
 
     private lateinit var keyField: EditText
-    private lateinit var urlField: EditText
+    private lateinit var urlBtn: Button
     private lateinit var toggleBtn: Button
     private lateinit var statusView: TextView
     private lateinit var syncInfoView: TextView
@@ -125,7 +125,7 @@ class MainActivity : AppCompatActivity() {
         headerStatus = findViewById(R.id.headerStatus)
 
         keyField = findViewById(R.id.deviceKey)
-        urlField = findViewById(R.id.serverUrl)
+        urlBtn = findViewById(R.id.serverUrlBtn)
         toggleBtn = findViewById(R.id.toggleBtn)
         statusView = findViewById(R.id.status)
         syncInfoView = findViewById(R.id.syncInfo)
@@ -138,7 +138,14 @@ class MainActivity : AppCompatActivity() {
         val wifiOnlySwitch = findViewById<SwitchMaterial>(R.id.wifiOnlySwitch)
 
         keyField.setText(Prefs.getDeviceKey(this))
-        urlField.setText(Prefs.getServerUrl(this))
+        urlBtn.text = Prefs.getServerUrl(this)
+        urlBtn.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.getServerUrl(this))))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Couldn't open the website", Toast.LENGTH_SHORT).show()
+            }
+        }
         selectIntervalRadio(Prefs.getIntervalMs(this))
         intervalGroup.setOnCheckedChangeListener { _, checkedId ->
             val ms = when (checkedId) {
@@ -160,7 +167,6 @@ class MainActivity : AppCompatActivity() {
         }
         sosBtn.setOnClickListener {
             Prefs.setDeviceKey(this, keyField.text.toString().trim())
-            Prefs.setServerUrl(this, urlField.text.toString().trim())
             val i = Intent(this, TrackerService::class.java).setAction(TrackerService.ACTION_SOS)
             ContextCompat.startForegroundService(this, i)
             statusView.text = "Status: SOS sent"
@@ -512,7 +518,7 @@ class MainActivity : AppCompatActivity() {
             val server = uri.getQueryParameter("server")
             if (!key.isNullOrBlank() && !server.isNullOrBlank()) {
                 keyField.setText(key)
-                urlField.setText(server)
+                urlBtn.text = server
                 Prefs.setDeviceKey(this, key)
                 Prefs.setServerUrl(this, server)
                 Toast.makeText(this, "Paired! Tap Start tracking.", Toast.LENGTH_LONG).show()
@@ -595,9 +601,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun beginStartFlow() {
         val key = keyField.text.toString().trim()
-        val url = urlField.text.toString().trim()
+        val url = Prefs.getServerUrl(this).trim()
         if (key.isEmpty() || url.isEmpty()) {
-            statusView.text = "Status: enter a device key and server URL"
+            statusView.text = "Status: enter a device key"
             return
         }
         if (!url.startsWith("https://")) {
@@ -605,7 +611,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
         Prefs.setDeviceKey(this, key)
-        Prefs.setServerUrl(this, url)
 
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,

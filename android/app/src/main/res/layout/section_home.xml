@@ -35,19 +35,20 @@
                 android:textColor="@color/text"/>
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/VP.Input"
+        <TextView style="@style/VP.Label" android:text="Server"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"/>
+
+        <Button
+            android:id="@+id/serverUrlBtn"
+            style="@style/VP.Button.Outline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Server URL"
-            android:layout_marginBottom="10dp">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/serverUrl"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textUri"
-                android:textColor="@color/text"/>
-        </com.google.android.material.textfield.TextInputLayout>
+            android:textAllCaps="false"
+            android:ellipsize="middle"
+            android:singleLine="true"
+            android:text="https://voltpulse-xroo.onrender.com"
+            android:layout_marginBottom="10dp"/>
 
         <Button
             android:id="@+id/scanQrBtn"
