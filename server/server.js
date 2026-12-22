@@ -113,12 +113,14 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'odunayoayinla23@gmail.com').toL
 // Bump these whenever a new Android build is published, so installed apps can prompt
 // their own user to update. versionCode must match android/app/build.gradle's versionCode.
 const APP_LATEST = {
-  versionCode: 7,
-  versionName: '1.5.0',
+  versionCode: 8,
+  versionName: '1.5.1',
   apkUrl: 'https://github.com/VoltageTech011/VoltPulse/releases/download/tracker-latest/app-debug.apk',
-  notes: 'Adds launcher shortcuts (long-press the icon for Toggle Tracking / Send SOS / Open Map, ' +
-    'also voice-triggerable via Assistant), auto-track when you leave/arrive on your home Wi\u2011Fi, ' +
-    'Tasker/automation-app support (off by default, in Settings), and a smoother one-dialog app update.'
+  notes: 'Fixes a build issue that broke the previous release, shrinks the APK (code/resource ' +
+    'minification) to reduce app size, and pins a stable signing key for all future builds so ' +
+    'in-app updates install smoothly instead of failing. One-time note: this update still needs a ' +
+    'manual reinstall (uninstall then install) because of the signing-key fix \u2014 every update after ' +
+    'this one will install in place normally.'
 };
 
 const q = {

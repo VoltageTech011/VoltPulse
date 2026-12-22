@@ -11,8 +11,8 @@ android {
         applicationId "com.voltpulse.tracker"
         minSdk 26
         targetSdk 34
-        versionCode 7
-        versionName "1.5.0"
+        versionCode 8
+        versionName "1.5.1"
     }
 
     signingConfigs {
@@ -25,14 +25,40 @@ android {
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
             }
         }
+        // Checked-in, stable debug key (NOT a secret — debug keystores are meant to be
+        // shared/committed). CI runners are ephemeral and otherwise auto-generate a brand new
+        // random debug key on every build, which would give every CI-built APK a different
+        // signing certificate — breaking "install the new APK over the old one" entirely, since
+        // Android refuses to update an app with a mismatched signature. Pinning this file keeps
+        // every debug build signed identically so updates (including the in-app self-update flow)
+        // actually install in place instead of silently failing.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {
                 signingConfig signingConfigs.release
             }
+        }
+        // CI currently publishes assembleDebug as the distributed build (no release keystore
+        // secret configured yet), so this build type gets the same shrinking as release — the
+        // whole point is a smaller, leaner APK for whichever variant actually reaches a phone.
+        // It's also pinned to the checked-in debug.keystore above (not the default, ephemeral,
+        // per-machine debug key) so the signing certificate is stable across every CI build.
+        debug {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
         }
     }
     compileOptions {
