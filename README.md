@@ -20,6 +20,10 @@ Zero npm dependencies — Node 22+ only, using the built-in `node:sqlite`.
 
 Each device gets its own **device key** (generated from the admin dashboard) so you can track several phones from one account and tell them apart on the map.
 
+## Voltage assistant link
+
+The owner can link one phone to their Voltage WhatsApp assistant (`.phonelink <device key>`). Only that phone's positions are passed on, to `VOLTAGE_URL`.
+
 ## Features
 
 - **Real accounts** — sign up with email/password, or Google Sign-In if the server owner has configured it. Each account only ever sees its own devices.

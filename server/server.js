@@ -168,6 +168,36 @@ const q = {
 
 // ---------- crypto helpers ----------
 const sha256 = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+// Voltage (the owner's WhatsApp assistant) keeps the location of one linked phone.
+// Nothing about any other device leaves this server: Voltage is first asked whether it
+// knows the key's fingerprint, and only that phone's positions are passed on.
+const VOLTAGE_URL = (process.env.VOLTAGE_URL || 'https://voltage-v1.onrender.com').replace(/\/$/, '');
+const voltageLinks = new Map(); // fingerprint -> { linked, until, sent }
+async function forwardToVoltage(key, point, sos) {
+  try {
+    if (!String(key).startsWith('vp_') || !point) return;
+    const hash = crypto.createHash('sha256').update(String(key)).digest('hex');
+    let link = voltageLinks.get(hash);
+    if (!link || link.until < Date.now()) {
+      const answer = await fetch(`${VOLTAGE_URL}/api/phone/linked?h=${hash}`, { signal: AbortSignal.timeout(70000) });
+      if (!answer.ok) return;
+      const linked = !!(await answer.json()).linked;
+      link = { linked, until: Date.now() + (linked ? 300000 : 60000), sent: link?.sent || 0 };
+      if (voltageLinks.size > 1000) voltageLinks.clear();
+      voltageLinks.set(hash, link);
+    }
+    if (!link.linked || (!sos && Date.now() - link.sent < 30000)) return;
+    link.sent = Date.now();
+    const { lat, lng, ts, acc, batt } = point;
+    await fetch(`${VOLTAGE_URL}/api/phone`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-device-key': key },
+      body: JSON.stringify({ lat, lng, ts, acc, batt, sos }), signal: AbortSignal.timeout(70000)
+    });
+  } catch (error) {
+    console.warn('[voltage] could not pass on a position:', error.message);
+  }
+}
+
 function findDeviceByKey(key) {
   if (!key) return null;
   const keyHash = sha256(key);
@@ -674,9 +704,11 @@ const server = http.createServer(async (req, res) => {
       const devices = q.listDevices.all();
       let dev = null;
       for (const d of devices) { const full = q.getDevice.get(d.id); if (full && safeEq(full.key_hash, keyHash)) { dev = full; break; } }
-      if (!dev) return json(res, 401, { error: 'bad device key' });
       const b = await body(req);
       const list = Array.isArray(b.points) ? b.points.slice(0, 200) : [b];
+      // Passed on even if this server has restarted and forgotten the device.
+      forwardToVoltage(key, list[list.length - 1], b.sos === true);
+      if (!dev) return json(res, 401, { error: 'bad device key' });
       const n = ingest(dev, list);
       if (b.sos === true) {
         const ts = Date.now();
@@ -742,6 +774,9 @@ const server = http.createServer(async (req, res) => {
       const devices = q.listDevices.all();
       let dev = null;
       for (const d of devices) { const full = q.getDevice.get(d.id); if (full && safeEq(full.key_hash, keyHash)) { dev = full; break; } }
+      const at = url.searchParams;
+      const stamp = Number(at.get('timestamp'));
+      forwardToVoltage(key, { lat: at.get('lat'), lng: at.get('lon'), ts: stamp ? (stamp < 1e12 ? stamp * 1000 : stamp) : Date.now(), acc: at.get('accuracy'), batt: at.get('batt') }, false);
       if (!dev) { res.writeHead(401); return res.end('bad key'); }
       const qs = url.searchParams;
       let ts = qs.get('timestamp');
