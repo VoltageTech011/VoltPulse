@@ -25,7 +25,10 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'web');
 
 // ---------- database ----------
-const db = new DatabaseSync(path.join(DATA_DIR, 'voltpulse.db'));
+const snapshot = require('./snapshot');
+const DB_FILE = path.join(DATA_DIR, 'voltpulse.db');
+const restored = snapshot.restore(DB_FILE);
+const db = new DatabaseSync(DB_FILE);
 db.exec(`
   CREATE TABLE IF NOT EXISTS devices (
     id TEXT PRIMARY KEY,
@@ -1144,4 +1147,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+snapshot.keep(db, DB_FILE, restored);
 server.listen(PORT, () => console.log(`VoltPulse running on :${PORT}`));

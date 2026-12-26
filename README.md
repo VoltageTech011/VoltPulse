@@ -24,6 +24,10 @@ Each device gets its own **device key** (generated from the admin dashboard) so 
 
 The owner can link one phone to their Voltage WhatsApp assistant (`.phonelink <device key>`). Only that phone's positions are passed on, to `VOLTAGE_URL`.
 
+## Keeping data on free hosting
+
+Set `VAULT_SECRET` (32+ random characters) here and on the Voltage assistant. An encrypted copy of the database is then stored there every minute and restored after a restart.
+
 ## Features
 
 - **Real accounts** — sign up with email/password, or Google Sign-In if the server owner has configured it. Each account only ever sees its own devices.
